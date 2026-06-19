@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this formalization, please cite it as below."
+title: "How a Tree Remembers Its Cuts: the Connes–Kreimer–Foissy Hopf Algebra of Rooted Trees, Machine-Checked in Lean 4"
+authors:
+  - family-names: "Marín"
+    given-names: "Carles"
+    email: karlesmarin@gmail.com
+    affiliation: "Independent researcher"
+abstract: >
+  A machine-checked formalization in Lean 4 / Mathlib of the Connes–Kreimer / Butcher / Foissy
+  Hopf algebra of (planar) rooted trees — the combinatorial Hopf algebra behind perturbative
+  renormalization and the order theory of Runge–Kutta methods. The cut coproduct, its
+  coassociativity, the bialgebra compatibility, and a connected-graded antipode are assembled into a
+  genuine Mathlib HopfAlgebra instance, all sorry-free (axioms: propext, Classical.choice,
+  Quot.sound). To the best of our knowledge the first combinatorial renormalization Hopf algebra in
+  any proof assistant.
+keywords:
+  - Lean 4
+  - Mathlib
+  - Hopf algebra
+  - Connes–Kreimer
+  - Butcher group
+  - rooted trees
+  - renormalization
+  - formalization of mathematics
+license: Apache-2.0
+repository-code: "https://github.com/karlesmarin/connes-kreimer-lean"
+version: "1.0.0"
+date-released: "2026-06-19"

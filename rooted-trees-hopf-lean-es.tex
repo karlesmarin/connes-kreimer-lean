@@ -1,0 +1,708 @@
+% =====================================================================
+% El álgebra de Hopf de Connes--Kreimer / Foissy de árboles enraizados
+% en Lean 4. Primera formalización de un álgebra de Hopf combinatoria de
+% renormalización en cualquier asistente de demostración. Mismo estilo de
+% la serie Godsil--Gutman: técnico, inequívoco, narrativo (cada sección
+% abre con una pregunta), fórmulas clave enmarcadas, humildad en todo.
+% Reglas de honestidad literales: "demostrado" = sin sorry; alcance exacto;
+% nada oculto. Verificado contra la fuente Lean 2026-06-19 (lake env lean
+% exit 0; #print axioms reporta solo propext, Classical.choice, Quot.sound).
+% Toolchain v4.30.0-rc2, Mathlib rev 701fb6e9c3.
+% =====================================================================
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noquoting]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,booktabs,graphicx,hyperref}
+\usepackage{xurl}
+\usepackage[table]{xcolor}
+\definecolor{ggteal}{HTML}{1B6F8C}
+\definecolor{ggband}{HTML}{DCE7EB}
+\definecolor{ggamber}{HTML}{E08A1E}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\setlength{\emergencystretch}{2em}
+\newtheorem{theorem}{Teorema}
+\newtheorem{lemma}{Lema}
+\newtheorem{definition}{Definici\'on}
+\newcommand{\lean}[1]{{\def\_{\textunderscore\allowbreak}\texttt{#1}}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\HH}{\mathcal{H}}
+\newcommand{\Bplus}{B_{+}}
+\newcommand{\tg}{\,\bullet\,}
+\DeclareMathOperator{\tr}{tr}
+\hypersetup{colorlinks=true,linkcolor=ggteal,citecolor=ggteal,urlcolor=ggteal}
+\newtcbox{\keybox}{on line,boxrule=0.9pt,colframe=ggteal,colback=ggband!40,
+  arc=3pt,left=8pt,right=8pt,top=5pt,bottom=5pt}
+\newcommand{\keyeq}[1]{\begin{center}\keybox{$\displaystyle #1$}\end{center}}
+
+\title{\bf C\'omo un \'arbol recuerda sus cortes\\[4pt]
+  \large\normalfont El \'algebra de Hopf de Connes--Kreimer--Foissy de \'arboles enraizados,
+  verificada por m\'aquina en Lean~4}
+\author{Carles Mar\'in\thanks{Formalizado con asistencia de IA (Claude, Anthropic); la matem\'atica
+y todas las afirmaciones son responsabilidad del autor. La metodolog\'ia se discute en la
+Secci\'on~\ref{sec:implications}.}\\[3pt]
+  \normalsize Investigador independiente\\
+  \normalsize \texttt{karlesmarin@gmail.com}}
+\date{Junio 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Toma un \'arbol enraizado y c\'ortalo: cada corte admisible lo divide en un bosque podado y un tronco,
+y la suma sobre todos los cortes es un coproducto $\Delta$. El hecho notable---el que da su \'algebra a
+la renormalizaci\'on perturbativa---es que esos cortes son \emph{coherentes}: cortar dos veces en
+cualquier orden coincide ($(\Delta\otimes\mathrm{id})\Delta=(\mathrm{id}\otimes\Delta)\Delta$), de modo
+que los \'arboles, su producto de uni\'on disjunta, este coproducto, una counidad y una ant\'ipoda se
+ensamblan en un \emph{\'algebra de Hopf}. Es el \'algebra de renormalizaci\'on de Connes--Kreimer y,
+le\'ida de otro modo, el \'algebra de Butcher de los m\'etodos de Runge--Kutta. Este art\'iculo la
+formaliza en Lean~4 / Mathlib, todo sin \lean{sorry}: el \'algebra planar (de Foissy, no conmutativa) de
+\'arboles enraizados queda registrada como una instancia genuina de Mathlib \lean{HopfAlgebra}, la
+primera \'algebra de Hopf combinatoria de renormalizaci\'on en cualquier asistente de demostraci\'on
+del que tenga noticia. La construcci\'on se descompone en cuatro afirmaciones verificables. El
+coproducto se define por la recursi\'on de Grossman--Larson/$\Bplus$; la coasociatividad---en torno al
+$80\%$ del trabajo---se demuestra combinatoriamente salvo permutaci\'on de cortes y luego se eleva a la
+igualdad de aplicaciones lineales de Mathlib, dando la instancia \lean{Coalgebra}. El producto resulta
+compatible (\lean{Bialgebra}). La ant\'ipoda se construye por recursi\'on bien fundada conexa-graduada
+sobre el n\'umero de nodos; su axioma \emph{izquierdo}
+$\mu(S\otimes\mathrm{id})\Delta=\eta\varepsilon$ es casi definicional, y el axioma \emph{derecho} se
+obtiene no reejecutando la recursi\'on, sino construyendo una ant\'ipoda espejo $S'$ y demostrando
+$S=S'$ dentro del monoide de convoluci\'on \lean{WithConv} de Mathlib---un inverso por la izquierda que
+admite inverso por la derecha debe coincidir con \'el. Soy exacto sobre la frontera: esta es la
+versi\'on \emph{planar} (no conmutativa) sobre el tipo de \'arbol basado en \lean{List} (sin cociente),
+a\'un no el cociente conmutativo de Butcher/Connes--Kreimer; la matem\'atica es cl\'asica en todo
+momento; y ``primero en un asistente'' es el resultado de una b\'usqueda multi-asistente acotada, no un
+teorema. La contribuci\'on es la formalizaci\'on, y un n\'ucleo certificado reutilizable---\'arboles, el
+coproducto de cortes, la coasociatividad y una ant\'ipoda conexa-graduada---sobre el cual podr\'an
+construirse despu\'es las condiciones de orden de las B-series, el \'algebra pre-Lie libre y la
+renormalizaci\'on de Birkhoff.
+\end{abstract}
+
+\noindent\emph{Mapa del lector.} Si lees solo dos cosas, lee el Teorema~\ref{thm:coassoc}
+(coasociatividad, y por tanto la \lean{Coalgebra}) y el Teorema~\ref{thm:hopf} (la \lean{HopfAlgebra}).
+El primero dice que los cortes de un \'arbol son coherentes; el segundo, que toda la estructura
+---producto, coproducto, counidad, ant\'ipoda--- cierra en un \'algebra de Hopf. Todo lo intermedio
+(los objetos, Secci\'on~\ref{sec:objects}; el coproducto, Secci\'on~\ref{sec:coproduct}; el
+bi\'algebra, Secci\'on~\ref{sec:bialgebra}; la ant\'ipoda, Secci\'on~\ref{sec:antipode}) conduce a
+ellos. Las f\'ormulas portantes van enmarcadas; los l\'imites honestos (Secci\'on~\ref{sec:limits}) se
+enuncian tan claramente como los resultados.\footnote{\emph{Reproducibilidad.} La fuente Lean es el
+\'unico fichero autocontenido \lean{ck\_coalg.lean}, compilado contra Lean \texttt{v4.30.0-rc2} y el
+commit fijado de Mathlib \texttt{701fb6e9c3}. Reprod\'uzcase con
+\texttt{lake exe cache get \&\& lake env lean ck\_coalg.lean}; el fichero termina con \lean{\#print
+axioms} para las tres instancias, cada una reportando \lean{[propext, Classical.choice, Quot.sound]} y
+ning\'un \lean{sorryAx}. El coproducto y la ant\'ipoda se validaron adem\'as con \lean{\#eval} contra
+cortes calculados a mano (\lean{ConnesKreimerEval.lean}).}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=7mm and 6mm,
+  box/.style={draw=ggteal,fill=ggband!40,rounded corners=3pt,line width=0.8pt,
+    align=center,inner sep=6pt,text width=23mm,minimum height=15mm,font=\scriptsize},
+  arr/.style={-{Stealth[length=2.5mm]},ggteal,line width=0.9pt},
+  lab/.style={font=\scriptsize\itshape,ggamber,align=center}]
+\node[box] (tree) {\textbf{\'Arboles}\\[2pt]$\HH=k\langle\text{bosques}\rangle$};
+\node[box,right=of tree] (cop) {\textbf{Coproducto}\\[2pt]$\Delta$ (cortes admisibles)};
+\node[box,right=of cop] (coa) {\textbf{Co\'algebra}\\[2pt]$(\Delta\otimes\mathrm{id})\Delta$\\$=(\mathrm{id}\otimes\Delta)\Delta$};
+\node[box,right=of coa] (bi) {\textbf{Bi\'algebra}\\[2pt]$\Delta,\varepsilon$ homs.\ \'alg.};
+\node[box,right=of bi] (hopf) {\textbf{Hopf}\\[2pt]ant\'ipoda $S$\\$\mu(S\otimes\mathrm{id})\Delta=\eta\varepsilon$};
+\draw[arr] (tree) -- node[lab,above]{cortar} (cop);
+\draw[arr] (cop) -- node[lab,above]{coheren.} (coa);
+\draw[arr] (coa) -- node[lab,above]{$\times$} (bi);
+\draw[arr] (bi) -- node[lab,above]{$S$} (hopf);
+\end{tikzpicture}
+\caption{La columna del art\'iculo. Cortar un \'arbol enraizado define un coproducto (la recursi\'on de
+Grossman--Larson/$\Bplus$); los cortes \emph{son coherentes} (coasociatividad), dando una co\'algebra;
+el producto de uni\'on disjunta es compatible (bi\'algebra); y una ant\'ipoda conexa-graduada cierra la
+estructura en un \'algebra de Hopf. Cada flecha es un teorema verificado por m\'aquina, y cada caja una
+instancia de Mathlib.}
+\label{fig:spine}
+\end{figure}
+
+% ---------------------------------------------------------------
+\section{Introducci\'on: tres lecturas de una misma \'algebra}
+\label{sec:intro}
+
+\emph{\textquestiondown Por qu\'e habr\'ia de tener algo que ver cortar \'arboles con renormalizar una
+teor\'ia cu\'antica de campos, o con las condiciones de orden de un m\'etodo de Runge--Kutta?} Porque
+las tres cosas son la misma \'algebra de Hopf, y este art\'iculo es su primera formalizaci\'on.
+
+Los objetos son los m\'as simples de la combinatoria: \emph{\'arboles enraizados}, que Cayley cont\'o en
+el siglo XIX~\cite{Cayley1857}, y \emph{bosques} (uniones disjuntas de ellos). La estructura encima de
+ellos tiene tres historias que convergen.
+
+La primera es el \emph{an\'alisis num\'erico}. En los a\~nos 60 y 70 John Butcher organiz\'o el \'algebra
+de los m\'etodos de Runge--Kutta en torno a los \'arboles enraizados: cada \'arbol indexa una diferencial
+elemental del campo vectorial, y la condici\'on de que un m\'etodo tenga orden $p$ es un conjunto finito
+de ecuaciones indexadas por \'arboles hasta tama\~no $p$~\cite{Butcher1972,HairerWanner}. La
+\emph{composici\'on} de flujos num\'ericos es una ley de grupo sobre series indexadas por \'arboles---el
+grupo de Butcher---y su \'algebra de Hopf subyacente es exactamente la de abajo.
+
+La segunda es la \emph{renormalizaci\'on}. En 1998 Connes y Kreimer descubrieron que la combinatoria de
+restar divergencias en la teor\'ia cu\'antica de campos perturbativa la gobierna un \'algebra de Hopf de
+\'arboles enraizados: el coproducto enumera las subdivergencias (los cortes admisibles), la ant\'ipoda
+produce los contrat\'erminos, y la f\'ormula de bosques BPHZ es una descomposici\'on de Birkhoff en el
+grupo prounipotente correspondiente~\cite{ConnesKreimer1998,Kreimer1998}. Brouder observ\'o despu\'es
+que las \'algebras de Connes--Kreimer y de Butcher coinciden~\cite{Brouder2000}: renormalizaci\'on y
+Runge--Kutta son dos lecturas de una estructura.
+
+La tercera es el \emph{\'algebra pura}. Foissy dio una versi\'on \emph{no conmutativa}, o \emph{planar},
+sobre \'arboles con hijos ordenados~\cite{Foissy2002}, y Chapoton--Livernet identificaron el operad de
+\'arboles enraizados con el \'algebra pre-Lie libre~\cite{ChapotonLivernet2001}; Grossman--Larson
+hab\'ian construido antes un \'algebra de Hopf dual directamente a partir del producto de
+injerto~\cite{GrossmanLarson1989}. El panorama de Manchon ata los hilos y es la receta que sigue este
+art\'iculo~\cite{Manchon2008}.
+
+Lo que une a las tres es un \'unico hecho de coherencia: los cortes de un \'arbol son
+\emph{coasociativos}. Corta un \'arbol y luego corta una de sus piezas; el resultado no depende del
+orden. Ese hecho, con el producto de uni\'on disjunta y una ant\'ipoda definida recursivamente, es lo
+que hace de los \'arboles un \'algebra de Hopf---y es el hecho que se llev\'o el grueso de la
+formalizaci\'on.
+
+\paragraph{Por qu\'e este art\'iculo.} Mathlib tiene el \emph{objetivo}: una clase \lean{HopfAlgebra},
+\lean{MonoidAlgebra}, \lean{TensorProduct} y una clase abstracta \lean{PreLie} que cita a
+Chapoton--Livernet. No tiene el \emph{objeto}: no construye ning\'un \'arbol enraizado, ning\'un
+coproducto de cortes, ning\'un \'algebra de Hopf combinatoria de \'arboles. Una b\'usqueda acotada en
+Lean/Mathlib, el \emph{Archive of Formal Proofs} de Isabelle/HOL y Coq/Rocq encontr\'o el \'algebra de
+Connes--Kreimer / Butcher ausente de todos ellos (Secci\'on~\ref{sec:related}). Este art\'iculo la
+aporta---en la versi\'on planar (de Foissy), libre del cociente que la versi\'on conmutativa necesita y
+por tanto construible primero---y la registra como instancia genuina de Mathlib.
+
+% ---------------------------------------------------------------
+\section{Los objetos: \'arboles, bosques, el portador}
+\label{sec:objects}
+
+\emph{\textquestiondown Sobre qu\'e, exactamente, se construye el \'algebra?}
+
+Un \'arbol enraizado planar es una ra\'iz que carga una lista \emph{ordenada} de sub\'arboles; un bosque
+es una lista de \'arboles. En Lean esto es un tipo inductivo anidado, y la elecci\'on de \lean{List} (en
+vez de \lean{Multiset}) es deliberada: un inductivo anidado sobre un cociente rompe el verificador de
+positividad de Lean, mientras que la versi\'on con \lean{List} compila y admite recursi\'on bien
+fundada. Hijos ordenados dan el \'algebra \emph{planar} (no conmutativa); la conmutativa es su
+abelianizaci\'on, aplazada (Secci\'on~\ref{sec:limits}).
+
+\begin{definition}[\'Arboles, bosques, portador]
+\lean{RTree} es el inductivo anidado \lean{node : List RTree -> RTree}; \lean{Forest := List RTree}; y el
+portador es el m\'odulo libre sobre bosques con el producto de concatenaci\'on,
+\keyeq{\HH \;=\; \lean{MonoidAlgebra}\ k\ (\lean{FreeMonoid}\ \lean{RTree}),}
+es decir $\HH=\bigl(\text{bosques}\to_{0}k\bigr)$ con $\lean{single}\,(F)\cdot\lean{single}\,(G)=
+\lean{single}\,(F\!+\!\!+G)$. La unidad $1$ es el bosque vac\'io; el operador de injerto
+$\Bplus:\text{bosques}\to\text{\'arboles}$ es exactamente el constructor \lean{node}.
+\end{definition}
+
+El producto es concatenaci\'on de bosques, as\'i que $\HH$ es no conmutativa: $s\tg t\neq t\tg s$ como
+bosques planares. Esta es el \'algebra de Foissy. Escribiendo $\tg$ para el \'arbol de un nodo y
+$\ell_2$ para el de dos nodos $\Bplus(\tg)$, la graduaci\'on es por n\'umero de nodos, con
+$\HH_0=k\cdot 1$.
+
+% ---------------------------------------------------------------
+\section{El coproducto: cortar por recursi\'on}
+\label{sec:coproduct}
+
+\emph{\textquestiondown C\'omo se corta un \'arbol---y por qu\'e definirlo por recursi\'on en vez de
+enumerar cortes?}
+
+Un \emph{corte admisible} de un \'arbol retira un conjunto de aristas de modo que cada camino de la
+ra\'iz a una hoja cruce a lo sumo una arista retirada; divide el \'arbol en un bosque podado $P^c(t)$
+(las partes por encima de los cortes) y un tronco $R^c(t)$ (la parte a\'un unida a la ra\'iz). El
+coproducto suma sobre todos los cortes admisibles, incluidos los dos triviales:
+\[
+\Delta(t)\;=\;t\otimes 1+1\otimes t+\sum_{c\ \text{admisible propio}}P^c(t)\otimes R^c(t).
+\]
+Enumerar cortes directamente es inc\'omodo de razonar. La definici\'on limpia---la que hace demostrable
+la coasociatividad---es la \emph{recursi\'on $\Bplus$} (el $1$-cociclo de Hochschild): $\Delta$ es
+multiplicativa, $\Delta(1)=1\otimes1$, y
+\keyeq{\Delta(\Bplus F)\;=\;\Bplus F\otimes 1+(\mathrm{id}\otimes \Bplus)\,\Delta F.}
+
+En Lean este es el par mutuamente recursivo \lean{coprodTree}/\lean{coprodForest} sobre el tipo de
+\'arbol \lean{List}, que devuelve una lista de pares de bosques; la concatenaci\'on de bosques se
+corresponde con el \lean{tmul} bilineal sobre tensores, y $\Delta$ es la extensi\'on lineal fuera de la
+base de bosques (\lean{Finsupp.linearCombination}). La recursi\'on es computable, y se comprob\'o con
+\lean{\#eval} contra cortes enumerados a mano.
+
+\paragraph{Un ejemplo comprobable a mano.} Para el nodo \'unico $\tg$ y el \'arbol de dos nodos
+$\ell_2=\Bplus(\tg)$,
+\[
+\Delta(\tg)=\tg\otimes 1+1\otimes\tg,\qquad
+\Delta(\ell_2)=\ell_2\otimes 1+1\otimes\ell_2+\tg\otimes\tg .
+\]
+El t\'ermino central de $\Delta(\ell_2)$ es el \'unico corte no trivial: corta la \'unica arista, la hoja
+$\tg$ se desprende (el bosque podado), la ra\'iz $\tg$ se queda (el tronco). Puede comprobarse que la
+recursi\'on $\Bplus$ lo reproduce exactamente:
+$\Delta(\ell_2)=\Delta(\Bplus\tg)=\Bplus\tg\otimes1+(\mathrm{id}\otimes\Bplus)\Delta(\tg)
+=\ell_2\otimes1+\tg\otimes\Bplus(1)+1\otimes\Bplus(\tg)$, y $\Bplus(1)=\tg$, $\Bplus(\tg)=\ell_2$.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  v/.style={circle,draw=ggteal,fill=ggband!70,line width=0.8pt,inner sep=0pt,minimum size=5pt},
+  e/.style={ggteal,line width=1pt},
+  cut/.style={ggamber,line width=1.1pt,dashed},
+  lbl/.style={font=\scriptsize,align=center}]
+\node[v] (r)  at (0,0)        {};
+\node[v] (a)  at (-0.5,0.8)   {};
+\node[v] (b)  at (0.5,0.8)    {};
+\draw[e] (r)--(a); \draw[e] (r)--(b);
+\draw[cut] (-1.0,0.42)--(1.0,0.42);
+\node[lbl,ggamber] at (1.4,0.42) {corte};
+\node[lbl] at (0,-0.5) {$t$ (cherry)};
+\node at (2.3,0.3) {\large$\rightsquigarrow$};
+\node[v] (p1) at (3.2,0.45) {};
+\node[v] (p2) at (3.7,0.45) {};
+\node[lbl] at (3.45,-0.1) {$P^c=\bullet\,\bullet$\\ \scriptsize(podado)};
+\node at (4.4,0.3) {\large$\otimes$};
+\node[v] (q) at (5.1,0.45) {};
+\node[lbl] at (5.1,-0.1) {$R^c=\bullet$\\ \scriptsize(tronco)};
+\end{tikzpicture}
+\caption{\emph{Un corte admisible, hecho visible.} El \'arbol cherry $t$ es una ra\'iz con dos hojas.
+Cortar \emph{ambas} aristas (\'ambar) env\'ia las dos hojas al \emph{bosque podado}
+$P^c=\bullet\,\bullet$ y deja la ra\'iz como \emph{tronco} $R^c=\bullet$, aportando el t\'ermino
+$\bullet\bullet\otimes\bullet$ a $\Delta(t)$. ``Admisible'' significa que cada camino ra\'iz-a-hoja cruza
+a lo sumo una arista cortada. Sumando sobre los \emph{cinco} cortes admisibles de $t$---el corte vac\'io
+$t\otimes1$, el corte completo $1\otimes t$, los dos cortes de una arista (cada uno poda una hoja y deja
+el \'arbol de dos nodos $\ell_2$, as\'i $\bullet\otimes\ell_2$), y el corte doble mostrado---se obtiene
+$\Delta(t)=t\otimes1+1\otimes t+2\,(\bullet\otimes\ell_2)+\bullet\bullet\otimes\bullet$.}
+\label{fig:cut}
+\end{figure}
+
+\paragraph{La counidad.} $\varepsilon$ selecciona la componente de bosque vac\'io (grado cero):
+$\varepsilon(1)=1$ y $\varepsilon(F)=0$ para todo bosque $F$ no vac\'io. En Lean es el homomorfismo de
+\'algebras $\varepsilon_{\mathrm{alg}}$ inducido por el hom de monoides $\text{bosque}\mapsto 0$
+(\lean{FreeMonoid.lift}), es decir el indicador del bosque vac\'io. Es una aplicaci\'on de \'algebras por
+construcci\'on, que es lo que necesitar\'an los axiomas de bi\'algebra.
+
+% ---------------------------------------------------------------
+\section{Coasociatividad, y la Co\'algebra}
+\label{sec:coassoc}
+
+\emph{Corta un \'arbol y luego corta una pieza. \textquestiondown Importa el orden?}
+
+No importa---este es el coraz\'on de la formalizaci\'on, y en torno al $80\%$ de su esfuerzo. La
+sutileza que el c\'odigo \lean{List} saca a la luz es que los dos coproductos iterados no son
+\emph{literalmente} la misma lista de triples: son la misma \emph{salvo permutaci\'on} de los cortes.
+As\'i que la coasociatividad se demuestra primero como un enunciado \lean{List.Perm} y luego se eleva.
+
+\begin{theorem}[Coasociatividad, en Lean~4]
+\label{thm:coassoc}
+Para todo bosque $f$, los dos coproductos iterados coinciden como multiconjuntos de cortes,
+\keyeq{(\Delta\otimes\mathrm{id})\Delta \;=\;(\mathrm{id}\otimes\Delta)\Delta
+\quad\text{en }\HH,}
+y por tanto $(\HH,\Delta,\varepsilon)$ es una co\'algebra. El n\'ucleo combinatorio
+\lean{coprod\_coassoc} (una igualdad salvo \lean{List.Perm}) est\'a sin \lean{sorry} con axiomas
+\lean{[propext, Quot.sound]}; elevado a trav\'es de la invariancia por permutaci\'on de una suma de
+tensores puros se convierte en la igualdad de aplicaciones lineales de Mathlib \lean{coassoc\_map},
+dando la instancia \lean{instCKCoalg} (axiomas \lean{[propext, Classical.choice, Quot.sound]}).
+\end{theorem}
+
+La demostraci\'on tiene dos piezas reutilizables. La primera es que el coproducto es
+\emph{multiplicativo} para el producto de concatenaci\'on a nivel combinatorio
+(\lean{coprodForest\_append}: cortar una concatenaci\'on es el producto bilineal \lean{tmul} de los
+cortes), con \lean{tmul} literalmente asociativo. La segunda, y el aut\'entico n\'ucleo, es un lema de
+\emph{Fubini}: dos \lean{flatMap} anidados sobre listas de cortes conmutan salvo permutaci\'on
+(\lean{flatMap\_comm}). Con ellas, el caso de \'arbol se reduce al cociclo $\Bplus$: cancela la cabeza
+com\'un $[\Bplus F]\otimes1\otimes1$, y lo que queda es una \'unica aplicaci\'on de la hip\'otesis de
+inducci\'on de bosques tras un \lean{flatMap\_comm}. El puente a Mathlib es entonces corto: sobre una
+base de bosque ambos lados de la ecuaci\'on de aplicaciones lineales son sumas de tensores puros sobre
+las dos listas de cortes, las listas son \lean{Perm} por el teorema combinatorio, y una suma es
+invariante por \lean{Perm} (\lean{List.Perm.sum\_eq}) en el monoide conmutativo $\HH\otimes\HH\otimes\HH$.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=ggteal,fill=ggband!40,rounded corners=3pt,line width=0.8pt,
+    align=center,inner sep=6pt,font=\small},
+  arr/.style={-{Stealth[length=2.6mm]},ggteal,line width=1pt},
+  lab/.style={font=\scriptsize\itshape,ggamber,align=center}]
+\node[box] (top) at (0,2.0) {$\Delta t=\displaystyle\sum_{(t)} t_{(1)}\otimes t_{(2)}$};
+\node[box] (l)   at (-3.4,0.4) {cortar de nuevo\\la pata \emph{izquierda}};
+\node[box] (r)   at (3.4,0.4)  {cortar de nuevo\\la pata \emph{derecha}};
+\node[box] (bot) at (0,-1.3) {$\displaystyle\sum t_{(1)}\otimes t_{(2)}\otimes t_{(3)}$\\[2pt]
+  \scriptsize\emph{mismo multiconjunto de cortes}};
+\draw[arr] (top) -- node[lab,above left]{$\Delta\otimes\mathrm{id}$} (l);
+\draw[arr] (top) -- node[lab,above right]{$\mathrm{id}\otimes\Delta$} (r);
+\draw[arr] (l) -- (bot);
+\draw[arr] (r) -- (bot);
+\node[font=\Large\bfseries,ggamber] at (0,0.35) {$=$};
+\end{tikzpicture}
+\caption{\emph{Los cortes son coherentes (coasociatividad).} Corta un \'arbol una vez ($\Delta$,
+arriba), luego corta una de las dos piezas. Cortar de nuevo la pata izquierda ($\Delta\otimes\mathrm{id}$)
+y cortar de nuevo la derecha ($\mathrm{id}\otimes\Delta$) caen en la \emph{misma} colecci\'on de cortes
+triples---no como la misma lista literal (el orden en que se enumeran difiere), sino como el mismo
+\emph{multiconjunto}, que es exactamente lo que la prueba establece como \lean{List.Perm} y luego eleva
+a la igualdad de aplicaciones lineales. La coasociatividad es este diamante cerr\'andose.}
+\label{fig:coassoc}
+\end{figure}
+
+\paragraph{Las leyes de counidad, en claro.} Que $\varepsilon$ sea counidad por la izquierda y la
+derecha ($(\varepsilon\otimes\mathrm{id})\Delta=\mathrm{id}=(\mathrm{id}\otimes\varepsilon)\Delta$) es
+el enunciado de que aplicar $\varepsilon$ a una pata de cada corte selecciona el \'unico corte con esa
+pata vac\'ia---$(F,\varnothing)$ a la derecha, $(\varnothing,F)$ a la izquierda. En Lean son las
+inducciones mutuas \lean{collapseR\_forest}/\lean{collapseL\_forest}, y la unicidad es la identidad
+combinatoria limpia \lean{coprodForest\_filter\_emptyR}\,$=[(f,\varnothing)]$ (y su espejo), que tambi\'en
+impulsa la ant\'ipoda.
+
+% ---------------------------------------------------------------
+\section{La Bi\'algebra: producto y coproducto en concierto}
+\label{sec:bialgebra}
+
+\emph{Los \'arboles tienen un producto (uni\'on disjunta) y un coproducto (cortes).
+\textquestiondown Son compatibles?}
+
+S\'i: $\Delta$ y $\varepsilon$ son homomorfismos de \'algebras, que es exactamente la condici\'on de
+bi\'algebra.
+
+\begin{theorem}[Bi\'algebra, en Lean~4]
+\label{thm:bialg}
+$(\HH,\,\cdot\,,1,\Delta,\varepsilon)$ es una bi\'algebra:
+\keyeq{\Delta(ab)=\Delta(a)\Delta(b),\quad \Delta(1)=1\otimes1,\quad
+\varepsilon(ab)=\varepsilon(a)\varepsilon(b),\quad \varepsilon(1)=1.}
+Sin \lean{sorry} (\lean{instCKBialg}, v\'ia \lean{Bialgebra.mk'}), axiomas
+\lean{[propext, Classical.choice, Quot.sound]}.
+\end{theorem}
+
+La mitad de la counidad es gratis: $\varepsilon$ se defini\'o como hom de \'algebras, as\'i que
+\lean{map\_one} y \lean{map\_mul} la liquidan. La mitad del coproducto descansa en la multiplicatividad
+combinatoria \lean{coprodForest\_append} ya demostrada para la coasociatividad, reempaquetada en el
+\'algebra tensorial (\lean{e2\_mul}, v\'ia \lean{tmul\_mul\_tmul} y \lean{single\_append}) y extendida de
+la base de bosques a todo $\HH$ por \lean{MonoidAlgebra.induction\_on}. (Una nota espec\'ifica de Lean
+que vale la pena registrar: la extensi\'on debe usar \lean{MonoidAlgebra.induction\_on}, no
+\lean{Finsupp.induction\_linear}; las dos instancias \lean{add} sobre \lean{Finsupp} frente a
+\lean{MonoidAlgebra} forman un diamante que rompe \lean{add\_mul} bajo la inducci\'on ingenua.)
+
+% ---------------------------------------------------------------
+\section{La ant\'ipoda, y el \'algebra de Hopf}
+\label{sec:antipode}
+
+\emph{Un \'algebra de Hopf es una bi\'algebra con ant\'ipoda---un inverso por convoluci\'on de la
+identidad. \textquestiondown De d\'onde sale, y por qu\'e una mitad de su ley definitoria es tanto m\'as
+dif\'icil que la otra?}
+
+La ant\'ipoda existe porque el \'algebra es \emph{conexa graduada} ($\HH_0=k\cdot1$): hay una recursi\'on
+que la produce. Sobre un bosque no vac\'io,
+\keyeq{S(1)=1,\qquad S(f)=-\!\!\sum_{(p,r)\ \text{corte},\ r\neq\varnothing}\!\! S(p)\cdot r.}
+La recursi\'on termina porque el n\'umero de nodos se conserva en cada corte
+($|p|+|r|=|f|$, \lean{size\_consForest}) y la pata derecha $r$ es no vac\'ia, as\'i que $|p|<|f|$
+estrictamente. En Lean esto es recursi\'on bien fundada sobre \lean{sizeF} (\lean{antipodeF}), extendida
+linealmente a \lean{antipode}.
+
+\paragraph{Un ejemplo comprobable a mano.} $S(\tg)=-\tg$, y $S(\ell_2)=\tg\tg-\ell_2$ (los valores de
+manual). El segundo: los cortes de $\ell_2$ con pata derecha no vac\'ia son $(\tg,\tg)$ y el completo
+$(\varnothing,\ell_2)$, dando $S(\ell_2)=-\bigl(S(\tg)\cdot\tg+S(\varnothing)\cdot\ell_2\bigr)
+=-(-\tg\cdot\tg+\ell_2)=\tg\tg-\ell_2$. Ambos se validaron con \lean{\#eval}, y---de forma
+independiente---se comprob\'o que la \emph{otra} convoluci\'on $\mathrm{id}\star S$ se anula en grado
+$\ge1$ e iguala $1$ en la unidad, confirmando una ant\'ipoda genuina de dos lados antes de cualquier
+demostraci\'on formal.
+
+\begin{theorem}[\'Algebra de Hopf, en Lean~4]
+\label{thm:hopf}
+$\HH$ es un \'algebra de Hopf: la ant\'ipoda $S$ satisface ambos
+\keyeq{\mu\,(S\otimes\mathrm{id})\,\Delta=\eta\varepsilon
+=\mu\,(\mathrm{id}\otimes S)\,\Delta.}
+Sin \lean{sorry} (\lean{instCKHopf}), axiomas \lean{[propext, Classical.choice, Quot.sound]}. Hasta donde
+s\'e, esta es la primera \'algebra de Hopf combinatoria (de Connes--Kreimer / Butcher / Foissy) de
+\'arboles enraizados registrada en cualquier asistente de demostraci\'on.
+\end{theorem}
+
+Los dos axiomas son llamativamente asim\'etricos en coste. El axioma \emph{izquierdo}
+$\mu(S\otimes\mathrm{id})\Delta=\eta\varepsilon$ es casi definicional: aplicar $\mu(S\otimes\mathrm{id})$
+a la lista de cortes reensambla exactamente la suma definitoria de $S$, y separar los cortes por ``pata
+derecha vac\'ia'' (\lean{coprodForest\_filter\_emptyR}) a\'isla la propia ecuaci\'on de la recursi\'on
+(\lean{leftConvF}), de modo que la identidad cae sola (\lean{leftAntipode\_eq}).
+
+El axioma \emph{derecho} es el coraz\'on conexo-graduado, y aqu\'i la formalizaci\'on toma una ruta que
+merece nombrarse. En vez de reejecutar una demostraci\'on recursiva por la derecha (m\'as dura), defino
+una \emph{ant\'ipoda espejo} $S'$ por la recursi\'on sim\'etrica
+$S'(f)=-\sum_{(p,r),\,p\neq\varnothing}p\cdot S'(r)$, demuestro su ley de convoluci\'on \emph{derecha}
+por el mismo argumento casi definicional con las patas intercambiadas (\lean{rightAntipode'\_eq}), y
+luego demuestro $S=S'$ por \'algebra pura. La herramienta es el monoide de convoluci\'on \lean{WithConv}
+de Mathlib sobre $\HH\to\HH$: el producto de convoluci\'on es un monoide con unidad $\eta\varepsilon$, y
+un inverso por la izquierda de $\mathrm{id}$ que admite inverso por la derecha debe coincidir con \'el,
+\[
+S = S\star(\mathrm{id}\star S') = (S\star\mathrm{id})\star S' = S',
+\]
+donde el paso central es la asociatividad que \lean{WithConv} suministra \emph{gratis}
+(\lean{antipode\_eq\_antipode'}). Con $S=S'$, el axioma derecho para $S$ es el axioma derecho para $S'$.
+Esto evita por completo la habitual demostraci\'on inductiva de la segunda identidad de ant\'ipoda.
+
+% ---------------------------------------------------------------
+\section{El n\'ucleo certificado, y la evidencia}
+\label{sec:table}
+
+\emph{\textquestiondown Qu\'e, en concreto, ha verificado la m\'aquina---y c\'omo s\'e que la ant\'ipoda
+es la aplicaci\'on correcta y no una mera recursi\'on que termina?}
+
+Dos tipos de evidencia sostienen este art\'iculo, y doy ambos como datos. El primero es la \emph{huella
+de axiomas}: toda instancia de abajo est\'a sin \lean{sorry}, y \lean{\#print axioms} sobre cada una de
+las tres (\lean{instCKCoalg}, \lean{instCKBialg}, \lean{instCKHopf}) reporta la l\'inea id\'entica
+\lean{[propext, Classical.choice, Quot.sound]}---los tres axiomas est\'andar de Mathlib cl\'asico, sin
+\lean{sorryAx}, sin postulado extra. La coasociatividad combinatoria \lean{coprod\_coassoc} es a\'un
+m\'as escueta, necesitando solo \lean{[propext, Quot.sound]}. El \'unico fichero fuente autocontenido
+compila bajo \texttt{lake env lean} con c\'odigo de salida $0$ contra Lean \texttt{v4.30.0-rc2} y el
+Mathlib fijado. La Tabla~\ref{tab:results} lista cada ingrediente certificado.
+
+El segundo es un \emph{contraste computacional independiente} de la ant\'ipoda. La ant\'ipoda se
+\emph{extrae} de tres datos---el coproducto, el producto y la counidad---por la recursi\'on
+$S\star\mathrm{id}=\eta\varepsilon$; una recursi\'on puede terminar y a\'un codificar la aplicaci\'on
+equivocada. As\'i que la ant\'ipoda se evalu\'o sobre bosques peque\~nos con un programa
+core-Lean aparte (sin Mathlib, sin c\'odigo compartido con la prueba), y luego se valid\'o calculando
+la \emph{otra} convoluci\'on $\mathrm{id}\star S=\sum_{(x)}x_{(1)}\,S(x_{(2)})$, que una ant\'ipoda
+genuina de dos lados debe enviar a $\eta\varepsilon(x)$---a saber $0$ en todo bosque no vac\'io y $1$ en
+el vac\'io. La Tabla~\ref{tab:eval} reporta la salida real de \lean{\#eval}. Los valores calculados
+$S(\bullet)=-\bullet$ y $S(\ell_2)=\bullet\bullet-\ell_2$ coinciden con la ant\'ipoda de
+Connes--Kreimer de manual; $S(\bullet\bullet)=\bullet\bullet$ es la consistencia
+$S(\bullet\bullet)=S(\bullet)^2$; y la columna derecha es uniformemente $\eta\varepsilon$, confirmando
+la ant\'ipoda de dos lados num\'ericamente antes de demostrar una sola l\'inea de ella.
+
+\begin{table}[h]
+\centering\footnotesize
+\caption{El n\'ucleo certificado. Todos sin \lean{sorry}; \lean{\#print axioms} sobre las tres
+instancias reporta solo \lean{[propext, Classical.choice, Quot.sound]} (el combinatorio
+\lean{coprod\_coassoc} necesita solo \lean{[propext, Quot.sound]}). Fuente: \lean{ConnesKreimer.lean}.}
+\label{tab:results}
+\rowcolors{2}{ggband!30}{white}
+\begin{tabular}{@{}llc@{}}
+\toprule
+\rowcolor{ggteal}
+{\color{white}\textbf{Nombre Lean}} & {\color{white}\textbf{Enunciado}} & {\color{white}\textbf{\S}}\\
+\midrule
+\lean{coprodForest} & coproducto de cortes v\'ia el cociclo $\Bplus$ & \ref{sec:coproduct}\\
+\lean{coprodForest\_append} & $\Delta$ multiplicativa (combinatorio) & \ref{sec:coassoc}\\
+\lean{coprod\_coassoc} & cortes coherentes salvo \lean{List.Perm} & \ref{sec:coassoc}\\
+\lean{coassoc\_map} & $(\Delta\otimes\mathrm{id})\Delta=(\mathrm{id}\otimes\Delta)\Delta$ & \ref{sec:coassoc}\\
+\lean{instCKCoalg} & \lean{Coalgebra} $k\ \HH$ & \ref{sec:coassoc}\\
+$\Delta$\lean{\_mul},\,$\Delta$\lean{\_one} & $\Delta(ab)=\Delta a\,\Delta b$, $\Delta1=1\otimes1$ & \ref{sec:bialgebra}\\
+\lean{instCKBialg} & \lean{Bialgebra} $k\ \HH$ & \ref{sec:bialgebra}\\
+\lean{antipodeF} & recursi\'on conexa-graduada de la ant\'ipoda & \ref{sec:antipode}\\
+\lean{leftAntipode\_eq} & $\mu(S\otimes\mathrm{id})\Delta=\eta\varepsilon$ & \ref{sec:antipode}\\
+\lean{rightAntipode'\_eq} & $\mu(\mathrm{id}\otimes S')\Delta=\eta\varepsilon$ & \ref{sec:antipode}\\
+\lean{antipode\_eq\_antipode'} & $S=S'$ v\'ia \lean{WithConv} & \ref{sec:antipode}\\
+\lean{instCKHopf} & \lean{HopfAlgebra} $k\ \HH$ & \ref{sec:antipode}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering\footnotesize
+\caption{Validaci\'on computacional independiente de la ant\'ipoda (salida \lean{\#eval} literal de
+\lean{ConnesKreimerEval.lean}, core Lean, sin Mathlib). Notaci\'on: $\bullet$ el nodo \'unico, $\ell_2$
+la escalera de dos nodos, $\ell_3$ la de tres, \emph{cherry} una ra\'iz con dos hojas; la yuxtaposici\'on
+es el producto (no conmutativo) de bosques, as\'i $\ell_2\bullet\neq\bullet\ell_2$. La columna central es
+la ant\'ipoda extra\'ida $S$; la derecha es el contraste independiente de dos lados $\mathrm{id}\star S$,
+que iguala $\eta\varepsilon$ (aqu\'i $0$ para bosques no vac\'ios, $1$ para $\varnothing$) exactamente
+cuando $S$ es una ant\'ipoda genuina.}
+\label{tab:eval}
+\rowcolors{2}{ggband!30}{white}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\rowcolor{ggteal}
+{\color{white}\textbf{bosque }$x$} & {\color{white}\textbf{ant\'ipoda }$S(x)$} & {\color{white}$(\mathrm{id}\star S)(x)$}\\
+\midrule
+$\bullet$       & $-\bullet$                                            & $0$\\
+$\ell_2$        & $\bullet\bullet-\ell_2$                               & $0$\\
+$\bullet\bullet$ & $\bullet\bullet$ \quad(\,$=S(\bullet)^2$\,)          & $0$\\
+\emph{cherry}   & $-\bullet\bullet\bullet+2\,\bullet\ell_2-\text{cherry}$ & $0$\\
+$\ell_3$        & $-\ell_3+\bullet\ell_2+\ell_2\bullet-\bullet\bullet\bullet$ & $0$\\
+$\varnothing$   & $1$                                                   & $1$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------
+\section{Lo que afirmo, y lo que no}
+\label{sec:limits}
+
+La matem\'atica es cl\'asica en todo: Connes--Kreimer, Butcher, Foissy, Grossman--Larson y Manchon son
+todos previos. La contribuci\'on es la formalizaci\'on, y separo ambas a prop\'osito.
+
+\paragraph{Lo que afirmo como nuevo (como formalizaci\'on).}
+La primera construcci\'on verificada por m\'aquina de la que tengo noticia, en cualquier asistente de
+demostraci\'on---busqu\'e en Lean/Mathlib, el \emph{Archive of Formal Proofs} de Isabelle/HOL y
+Coq/Rocq---del \'algebra de Hopf de Connes--Kreimer / Butcher / Foissy de \'arboles enraizados: el
+coproducto de cortes, su coasociatividad, la compatibilidad de bi\'algebra y una ant\'ipoda
+conexa-graduada, ensambladas en una instancia genuina de Mathlib \lean{HopfAlgebra}. Lo enuncio como
+resultado de b\'usqueda, no como teorema, y agradecer\'e que se me se\~nale cualquier cosa que se me haya
+pasado.
+
+\paragraph{Y, en claro, lo que esto no es.}
+\emph{(i)} Esta es el \'algebra \emph{planar} (de Foissy, no conmutativa), construida sobre hijos
+ordenados (\lean{List}). El \'algebra cl\'asica conmutativa de Connes--Kreimer / Butcher es su
+abelianizaci\'on---el cociente por reordenar hijos---que \emph{no} he construido; la demostraci\'on dura
+(coasociatividad) se hace una vez aqu\'i sobre el tipo sin cociente, y descender al cociente conmutativo
+es trabajo posterior aplazado. \emph{(ii)} Formalizo la estructura algebraica de Hopf, no sus usos:
+aqu\'i no se demuestra ninguna condici\'on de orden de B-series, ninguna descomposici\'on de
+Birkhoff/BPHZ, ning\'un corchete pre-Lie---esos son la agenda (Secci\'on~\ref{sec:implications}), no la
+contribuci\'on. \emph{(iii)} La graduaci\'on est\'a establecida (n\'umero de nodos, conservado por los
+cortes) y se usa para la terminaci\'on de la ant\'ipoda, pero no se invoca toda la maquinaria
+graduada-conexa de Mathlib; la ant\'ipoda se construye por recursi\'on bien fundada expl\'icita.
+
+% ---------------------------------------------------------------
+\section{Implicaciones}
+\label{sec:implications}
+
+Tres tipos, en orden decreciente de cu\'an firmemente puedo afirmarlas, y un apunte metodol\'ogico.
+
+\paragraph{Un n\'ucleo certificado reutilizable.}
+El tipo de \'arbol, el coproducto de cortes, la maquinaria de Fubini/permutaci\'on para la
+coasociatividad y la ant\'ipoda conexa-graduada (con el truco \lean{WithConv} para el segundo axioma)
+est\'an ahora verificados por m\'aquina y disponibles. Es la implicaci\'on que puedo afirmar con m\'as
+firmeza: quien formalice series indexadas por \'arboles, \'algebras de Hopf combinatorias o las
+estructuras de abajo dispone ahora de un cimiento trabajado en vez de una p\'agina en blanco.
+
+\paragraph{Un punto de apoyo para lo que esto desbloquea.}
+La agenda que esto abre, m\'as o menos por esfuerzo: las \emph{B-series y el grupo de Butcher}, y de
+ah\'i \emph{condiciones de orden de Runge--Kutta certificadas}---un r\'edito aplicado, ya que Mathlib
+tiene existencia de EDO (Picard--Lindel\"of) pero no teor\'ia de orden; el \emph{\'algebra pre-Lie
+libre} y la dualidad de Grossman--Larson, un objetivo natural de PR a Mathlib que enchufa con la clase
+abstracta \lean{PreLie} existente; y, la joya, la \emph{descomposici\'on de Birkhoff} que realiza la
+renormalizaci\'on BPHZ como una factorizaci\'on en el grupo de caracteres. Cada uno es un hito que estas
+piedras podr\'ian sostener; ninguno se afirma aqu\'i.
+
+\paragraph{La matem\'atica, con una nota de cautela.}
+Esta estructura importa porque lo que est\'a r\'io abajo de ella---renormalizaci\'on, integraci\'on
+num\'erica, geometr\'ia pre-Lie---importa. Desconf\'io de tomar prestada esa importancia: certificar un
+\'algebra fundacional no entrega ninguna amplitud renormalizada ni ning\'un integrador. Su valor est\'a
+en cimientos certificados y en el corpus creciente de matem\'atica formalizada, no en la aplicaci\'on
+inmediata; afirmo lo primero, no lo segundo.
+
+\paragraph{Un apunte metodol\'ogico.}
+Llev\'e a cabo este desarrollo usando un sistema de IA como instrumento de investigaci\'on. Yo fij\'e los
+objetivos---qu\'e estructura formalizar, la estrategia planar-primero, la decisi\'on
+\lean{List}-sobre-\lean{Multiset}, la ruta de la ant\'ipoda espejo para el segundo axioma y la frontera
+a afirmar---y el asistente propuso definiciones, lemas y t\'acticas candidatos, que un bucle de
+compilaci\'on-como-or\'aculo acept\'o o rechaz\'o contra el n\'ucleo. Las decisiones matem\'aticas, el
+alcance y toda afirmaci\'on son m\'ias y de mi responsabilidad; la contabilidad cuidadosa que resulta
+---cada enunciado dimensionado a exactamente lo demostrado, la l\'inea planar-versus-conmutativo trazada
+tan n\'itidamente como los teoremas--- es parte de lo que espero que el trabajo muestre: que la
+formalizaci\'on asistida por IA, dirigida y auditada por un humano, puede mantenerse en un est\'andar de
+honestidad \emph{m\'as alto} que la matem\'atica informal, precisamente porque el asistente de
+demostraci\'on, no el asistente, tiene la \'ultima palabra.
+
+% ---------------------------------------------------------------
+\section{Trabajo relacionado}
+\label{sec:related}
+
+La matem\'atica es cl\'asica: la enumeraci\'on de \'arboles enraizados de Cayley~\cite{Cayley1857}; el
+\'algebra de m\'etodos de Runge--Kutta de Butcher~\cite{Butcher1972,HairerWanner}; el \'algebra de Hopf
+de renormalizaci\'on de Connes--Kreimer~\cite{ConnesKreimer1998,Kreimer1998} y la identificaci\'on de
+Brouder con el \'algebra de Butcher~\cite{Brouder2000}; la versi\'on no conmutativa (planar) de
+Foissy~\cite{Foissy2002}; el dual de Grossman--Larson~\cite{GrossmanLarson1989}; la descripci\'on
+pre-Lie libre de Chapoton--Livernet~\cite{ChapotonLivernet2001}; y el panorama de Manchon, cuya receta
+sigue este art\'iculo~\cite{Manchon2008}. En el lado de la formalizaci\'on, Mathlib~\cite{Mathlib2020}
+provee la clase \lean{HopfAlgebra}, \lean{MonoidAlgebra}, \lean{TensorProduct} y una clase abstracta
+\lean{PreLie} que cita a Chapoton--Livernet---pero no construye ning\'un \'arbol enraizado, ning\'un
+coproducto de cortes, ning\'un \'algebra de Hopf combinatoria. Tras buscar en Mathlib, el \emph{Archive
+of Formal Proofs} de Isabelle/HOL y Coq/Rocq, no tengo noticia de una construcci\'on previa verificada
+por m\'aquina del \'algebra de Connes--Kreimer / Butcher / Foissy en ninguno de ellos; lo enuncio como
+resultado de b\'usqueda y agradezco correcciones. Este desarrollo es compa\~nero en m\'etodo de mis
+formalizaciones previas en Lean de la serie Godsil--Gutman / Ihara~\cite{IharaBass}.
+
+% ---------------------------------------------------------------
+\section{Preguntas para pensar}
+\label{sec:questions}
+
+Una formalizaci\'on cierra algunas preguntas y afila otras. Estas son las que este trabajo me dej\'o
+dando vueltas---abiertas en el sentido que importa, el de que cambian c\'omo se mira el objeto.
+
+\paragraph{1. \textquestiondown Por qu\'e son coasociativos los cortes, siquiera?}
+La coasociatividad no es obvia: nada en ``corta un \'arbol'' promete que cortar dos veces sea ciego al
+orden. En la prueba sale de un hecho---que el operador $\Bplus$ es un $1$-cociclo de Hochschild---y un
+\'unico intercambio combinatorio (Fubini para listas de cortes anidadas). \textquestiondown Es esa la
+\emph{raz\'on}, o solo el mecanismo? La ecuaci\'on del cociclo
+$\Delta\Bplus=\Bplus\otimes1+(\mathrm{id}\otimes\Bplus)\Delta$ parece una condici\'on de coherencia
+impuesta desde fuera; y sin embargo los \'arboles la \emph{satisfacen} por su propia forma recursiva.
+\textquestiondown Qu\'e es anterior: el \'algebra exigiendo coasociatividad, o los \'arboles
+teni\'endola ya?
+
+\paragraph{2. \textquestiondown Qu\'e \emph{sabe} una ant\'ipoda verificada por m\'aquina?}
+En renormalizaci\'on la ant\'ipoda produce los contrat\'erminos---las restas finitas que domestican
+integrales divergentes. Aqu\'i $S$ es una recursi\'on finita y terminante sobre el n\'umero de nodos, y
+el n\'ucleo certifica que invierte la identidad bajo convoluci\'on. El objeto formal no carga ninguna
+f\'isica: ni integral, ni divergencia, ni escala. \textquestiondown Se ha formalizado entonces ``la
+aplicaci\'on de contrat\'erminos'', o solo su esqueleto combinatorio---y es el esqueleto la parte que
+alguna vez fue de verdad matem\'atica, siendo el an\'alisis otra cosa vestida con su ropa?
+
+\paragraph{3. \textquestiondown Es el \'arbol no conmutativo el m\'as fundamental?}
+El \'algebra planar (no conmutativa) fue \emph{m\'as f\'acil} de formalizar que la conmutativa---la
+versi\'on conmutativa necesita un cociente del que la planar est\'a libre. Esto invierte la intuici\'on
+habitual de que los objetos conmutativos son m\'as simples. La teor\'ia de estructura de Foissy sugiere
+que el \'algebra planar es en cierto sentido la ``libre'', con el \'algebra conmutativa de
+Connes--Kreimer como su proyecci\'on. Si el objeto m\'as libre y rico es tambi\'en el m\'as tratable de
+certificar, \textquestiondown qu\'e dice eso sobre d\'onde vive \emph{de verdad} la dificultad---en la
+matem\'atica, o en los cocientes que tomamos por familiaridad?
+
+\paragraph{4. \textquestiondown Por qu\'e comparten \'algebra la renormalizaci\'on y Runge--Kutta?}
+La observaci\'on de Brouder de que las \'algebras de Connes--Kreimer y de Butcher coinciden significa
+que restar infinitos de integrales de Feynman y controlar el error local de un integrador num\'erico de
+EDO son, al nivel de su contabilidad, el \emph{mismo} c\'alculo sobre \'arboles enraizados.
+\textquestiondown Es una coincidencia de la combinatoria---ambos organizan sustituciones iteradas y
+anidadas---o se\~nal de que ``composici\'on de aproximaciones'' tiene un \'algebra universal \'unica, de
+la que f\'isica y num\'erica son dos instancias? Una formalizaci\'on hace del esqueleto compartido
+literalmente un objeto; a\'un no explica la coincidencia.
+
+\paragraph{5. \textquestiondown Qu\'e a\~nade la formalizaci\'on a una estructura cl\'asica?}
+Nada aqu\'i es matem\'atica nueva. Y sin embargo escribirla para que un n\'ucleo la acepte forz\'o
+decisiones que un libro de texto elide: que la coasociatividad es una igualdad \emph{salvo
+permutaci\'on} antes de ser una igualdad de aplicaciones; que el segundo axioma de ant\'ipoda no hace
+falta re-demostrarlo si se toma prestado un argumento de monoide de convoluci\'on; que ``primero en un
+asistente'' es un resultado de b\'usqueda sobre el que hay que ser honesto. \textquestiondown Profundiza
+verificar por m\'aquina un teorema conocido el entendimiento, o solo reubica la confianza---y si el
+asistente puede sostener una estructura tan intrincada \emph{entera}, qu\'e estructuras mayores est\'an
+ahora al alcance que antes no lo estaban?
+
+% ---------------------------------------------------------------
+\section{Conclusi\'on}
+
+Part\'i de la operaci\'on m\'as simple que pude nombrar---cortar un \'arbol enraizado---y segu\'i su
+coherencia, en un asistente de demostraci\'on, hasta un \'algebra de Hopf: el coproducto de cortes, su
+coasociatividad, la compatibilidad del producto de uni\'on disjunta y una ant\'ipoda conexa-graduada,
+ensamblados en una instancia genuina de Mathlib \lean{HopfAlgebra}. Nada de esto es matem\'atica nueva;
+la contribuci\'on es que el \'algebra de Connes--Kreimer / Butcher / Foissy de \'arboles enraizados est\'a
+ahora verificada por m\'aquina donde no pude hallar formalizaci\'on previa, en su forma planar, con un
+n\'ucleo certificado reutilizable. El cociente conmutativo, las condiciones de orden de B-series, el
+\'algebra pre-Lie libre y la renormalizaci\'on de Birkhoff quedan por delante---mapeados, pero sin
+levantar. Lo ofrezco como cimiento y como invitaci\'on.
+
+\paragraph{Artefactos.} La fuente Lean (sin \lean{sorry}, dependiendo solo de los tres axiomas
+est\'andar) es el fichero autocontenido \lean{ConnesKreimer.lean}, con \lean{Coassoc.lean} (la
+coasociatividad combinatoria aut\'onoma) y \lean{ConnesKreimerEval.lean} (la validaci\'on con \lean{\#eval}).
+Verif\'iquese la huella de axiomas con, p.ej., \lean{\#print axioms CK.instCKHopf} $\rightsquigarrow$
+\lean{[propext, Classical.choice, Quot.sound]}. La publicaci\'on (repositorio y DOI de Zenodo) acompa\~na
+a la difusi\'on.
+
+\begin{thebibliography}{99}
+\bibitem{Brouder2000} C.~Brouder, \emph{Runge--Kutta methods and renormalization}, Eur. Phys. J. C
+  \textbf{12} (2000), 521--534.
+\bibitem{Butcher1972} J.~C.~Butcher, \emph{An algebraic theory of integration methods}, Math. Comp.
+  \textbf{26} (1972), 79--106.
+\bibitem{Cayley1857} A.~Cayley, \emph{On the theory of the analytical forms called trees}, Philos.
+  Mag. \textbf{13} (1857), 172--176.
+\bibitem{ChapotonLivernet2001} F.~Chapoton and M.~Livernet, \emph{Pre-Lie algebras and the rooted
+  trees operad}, Internat. Math. Res. Notices \textbf{2001}, no.~8, 395--408.
+\bibitem{ConnesKreimer1998} A.~Connes and D.~Kreimer, \emph{Hopf algebras, renormalization and
+  noncommutative geometry}, Comm. Math. Phys. \textbf{199} (1998), 203--242.
+\bibitem{Foissy2002} L.~Foissy, \emph{Les alg\`ebres de Hopf des arbres enracin\'es d\'ecor\'es, I \&
+  II}, Bull. Sci. Math. \textbf{126} (2002), 193--239 and 249--288.
+\bibitem{GrossmanLarson1989} R.~Grossman and R.~G.~Larson, \emph{Hopf-algebraic structure of families
+  of trees}, J. Algebra \textbf{126} (1989), 184--210.
+\bibitem{HairerWanner} E.~Hairer, G.~Wanner, and S.~P.~N\o rsett, \emph{Solving Ordinary Differential
+  Equations I: Nonstiff Problems}, 2nd ed., Springer, 1993.
+\bibitem{Kreimer1998} D.~Kreimer, \emph{On the Hopf algebra structure of perturbative quantum field
+  theories}, Adv. Theor. Math. Phys. \textbf{2} (1998), 303--334.
+\bibitem{LeanFour} L.~de~Moura and S.~Ullrich, \emph{The Lean~4 theorem prover and programming
+  language}, in \emph{Automated Deduction---CADE 28}, LNCS \textbf{12699}, Springer, 2021, 625--635.
+\bibitem{Manchon2008} D.~Manchon, \emph{Hopf algebras, from basics to applications to
+  renormalization}, arXiv:math/0408405 (2008).
+\bibitem{Mathlib2020} The mathlib Community, \emph{The Lean mathematical library}, in \emph{Proc. 9th
+  ACM SIGPLAN Int. Conf. on Certified Programs and Proofs (CPP 2020)}, 367--381.
+\bibitem{IharaBass} C.~Mar\'in, \emph{Folding Edges into Vertices: a machine-checked proof of Bass's
+  determinant formula for the Ihara zeta in Lean~4} (2026), Zenodo DOI
+  \texttt{10.5281/zenodo.20573120}.
+\end{thebibliography}
+
+\end{document}
