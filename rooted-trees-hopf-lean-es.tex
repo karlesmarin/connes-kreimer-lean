@@ -15,6 +15,8 @@
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
 \usepackage{amsmath,amssymb,amsthm,booktabs,graphicx,hyperref}
+\usepackage{float}
+\usepackage{placeins}
 \usepackage{xurl}
 \usepackage[table]{xcolor}
 \definecolor{ggteal}{HTML}{1B6F8C}
@@ -44,9 +46,9 @@
 \title{\bf C\'omo un \'arbol recuerda sus cortes\\[4pt]
   \large\normalfont El \'algebra de Hopf de Connes--Kreimer--Foissy de \'arboles enraizados,
   verificada por m\'aquina en Lean~4}
-\author{Carles Mar\'in\thanks{Formalizado con asistencia de IA (Claude, Anthropic); la matem\'atica
-y todas las afirmaciones son responsabilidad del autor. La metodolog\'ia se discute en la
-Secci\'on~\ref{sec:implications}.}\\[3pt]
+\author{Carles Mar\'in\thanks{Se us\'o un modelo de lenguaje como asistente de programaci\'on; todo
+enunciado fue verificado de forma independiente por el n\'ucleo de Lean, y toda la matem\'atica y las
+afirmaciones son responsabilidad del autor.}\\[3pt]
   \normalsize Investigador independiente\\
   \normalsize \texttt{karlesmarin@gmail.com}}
 \date{Junio 2026}
@@ -63,9 +65,11 @@ que los \'arboles, su producto de uni\'on disjunta, este coproducto, una counida
 ensamblan en un \emph{\'algebra de Hopf}. Es el \'algebra de renormalizaci\'on de Connes--Kreimer y,
 le\'ida de otro modo, el \'algebra de Butcher de los m\'etodos de Runge--Kutta. Este art\'iculo la
 formaliza en Lean~4 / Mathlib, todo sin \lean{sorry}: el \'algebra planar (de Foissy, no conmutativa) de
-\'arboles enraizados queda registrada como una instancia genuina de Mathlib \lean{HopfAlgebra}, la
-primera \'algebra de Hopf combinatoria de renormalizaci\'on en cualquier asistente de demostraci\'on
-del que tenga noticia. La construcci\'on se descompone en cuatro afirmaciones verificables. El
+\'arboles enraizados queda registrada como una instancia genuina de Mathlib \lean{HopfAlgebra}. Hasta
+donde sabemos, tras una b\'usqueda acotada en las bibliotecas de Lean/Mathlib, Isabelle/HOL y Coq/Rocq,
+ning\'un \'algebra de Hopf combinatoria de renormalizaci\'on de \'arboles enraizados se hab\'ia
+formalizado antes en un asistente de demostraci\'on (Secci\'on~\ref{sec:limits}). La construcci\'on se
+descompone en cuatro afirmaciones verificables. El
 coproducto se define por la recursi\'on de Grossman--Larson/$\Bplus$; la coasociatividad---en torno al
 $80\%$ del trabajo---se demuestra combinatoriamente salvo permutaci\'on de cortes y luego se eleva a la
 igualdad de aplicaciones lineales de Mathlib, dando la instancia \lean{Coalgebra}. El producto resulta
@@ -129,9 +133,10 @@ instancia de Mathlib.}
 \section{Introducci\'on: tres lecturas de una misma \'algebra}
 \label{sec:intro}
 
-\emph{\textquestiondown Por qu\'e habr\'ia de tener algo que ver cortar \'arboles con renormalizar una
-teor\'ia cu\'antica de campos, o con las condiciones de orden de un m\'etodo de Runge--Kutta?} Porque
-las tres cosas son la misma \'algebra de Hopf, y este art\'iculo es su primera formalizaci\'on.
+La combinatoria de restar divergencias en la teor\'ia cu\'antica de campos perturbativa, las
+condiciones de orden de los m\'etodos de Runge--Kutta, y el \'algebra pre-Lie libre est\'an gobernadas
+por una y la misma \'algebra de Hopf de \'arboles enraizados. Este art\'iculo formaliza esa \'algebra de
+Hopf en Lean~4.
 
 Los objetos son los m\'as simples de la combinatoria: \emph{\'arboles enraizados}, que Cayley cont\'o en
 el siglo XIX~\cite{Cayley1857}, y \emph{bosques} (uniones disjuntas de ellos). La estructura encima de
@@ -399,14 +404,42 @@ independiente---se comprob\'o que la \emph{otra} convoluci\'on $\mathrm{id}\star
 $\ge1$ e iguala $1$ en la unidad, confirmando una ant\'ipoda genuina de dos lados antes de cualquier
 demostraci\'on formal.
 
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  v/.style={circle,draw=ggteal,fill=ggband!70,line width=0.7pt,inner sep=0pt,minimum size=4.5pt},
+  e/.style={ggteal,line width=0.9pt},
+  op/.style={font=\normalsize}]
+\node[op] at (0,0) {$S\bigl(\,$};
+\node[v] (a1) at (0.5,0) {};
+\node[op] at (1.15,0) {$\,\bigr)\;=\;-$};
+\node[v] (a2) at (1.95,0) {};
+\node[op] at (0,-1.25) {$S\bigl(\,$};
+\node[v] (b0) at (0.5,-1.5) {};
+\node[v] (b1) at (0.5,-1.0) {};
+\draw[e] (b0)--(b1);
+\node[op] at (1.15,-1.25) {$\,\bigr)\;=$};
+\node[v] (c1) at (1.85,-1.25) {};
+\node[v] (c2) at (2.3,-1.25) {};
+\node[op] at (2.85,-1.25) {$-$};
+\node[v] (d0) at (3.4,-1.5) {};
+\node[v] (d1) at (3.4,-1.0) {};
+\draw[e] (d0)--(d1);
+\end{tikzpicture}
+\caption{La ant\'ipoda sobre \'arboles peque\~nos, dibujada. \emph{Arriba:} $S(\bullet)=-\bullet$.
+\emph{Abajo:} $S(\ell_2)=\bullet\bullet-\ell_2$, donde $\ell_2$ es el \'arbol de dos nodos (una arista) y
+$\bullet\bullet$ el bosque de dos nodos sueltos (el producto de uni\'on disjunta $\bullet\cdot\bullet$).
+Son los valores de manual de Connes--Kreimer, reproducidos aqu\'i por la recursi\'on formalizada y
+contrastados en la Tabla~\ref{tab:eval}.}
+\label{fig:antipode}
+\end{figure}
+
 \begin{theorem}[\'Algebra de Hopf, en Lean~4]
 \label{thm:hopf}
 $\HH$ es un \'algebra de Hopf: la ant\'ipoda $S$ satisface ambos
 \keyeq{\mu\,(S\otimes\mathrm{id})\,\Delta=\eta\varepsilon
 =\mu\,(\mathrm{id}\otimes S)\,\Delta.}
-Sin \lean{sorry} (\lean{instCKHopf}), axiomas \lean{[propext, Classical.choice, Quot.sound]}. Hasta donde
-s\'e, esta es la primera \'algebra de Hopf combinatoria (de Connes--Kreimer / Butcher / Foissy) de
-\'arboles enraizados registrada en cualquier asistente de demostraci\'on.
+Sin \lean{sorry} (\lean{instCKHopf}), axiomas \lean{[propext, Classical.choice, Quot.sound]}.
 \end{theorem}
 
 Los dos axiomas son llamativamente asim\'etricos en coste. El axioma \emph{izquierdo}
@@ -444,7 +477,34 @@ las tres (\lean{instCKCoalg}, \lean{instCKBialg}, \lean{instCKHopf}) reporta la 
 \lean{sorryAx}, sin postulado extra. La coasociatividad combinatoria \lean{coprod\_coassoc} es a\'un
 m\'as escueta, necesitando solo \lean{[propext, Quot.sound]}. El \'unico fichero fuente autocontenido
 compila bajo \texttt{lake env lean} con c\'odigo de salida $0$ contra Lean \texttt{v4.30.0-rc2} y el
-Mathlib fijado. La Tabla~\ref{tab:results} lista cada ingrediente certificado.
+Mathlib fijado. La Tabla~\ref{tab:metrics} da el desarrollo en n\'umeros; la Tabla~\ref{tab:results}
+lista cada ingrediente certificado.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{El desarrollo en n\'umeros. Los recuentos son sobre los tres ficheros fuente;
+``teoremas/lemas'' cuenta todas las declaraciones \lean{theorem} (Lean usa una sola palabra clave para
+ambos). Las tres instancias principales son \lean{Coalgebra}, \lean{Bialgebra}, \lean{HopfAlgebra}; las
+otras dos son los portadores \lean{CoalgebraStruct} y \lean{HopfAlgebraStruct}.}
+\label{tab:metrics}
+\rowcolors{2}{ggband!30}{white}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\rowcolor{ggteal}
+{\color{white}\textbf{Cantidad}} & {\color{white}\textbf{Valor}}\\
+\midrule
+Fuente principal \lean{ConnesKreimer.lean} (l\'ineas) & $955$\\
+Coasociatividad aut\'onoma \lean{Coassoc.lean} (l\'ineas) & $242$\\
+Validaci\'on \lean{\#eval} \lean{ConnesKreimerEval.lean} (l\'ineas) & $75$\\
+Teoremas / lemas & $73$\\
+Definiciones & $21$\\
+Instancias de Mathlib registradas & $5$ (3 principales)\\
+Huella de axiomas & \lean{propext, Classical.choice, Quot.sound}\\
+Tiempo de compilaci\'on (cach\'e Mathlib caliente) & ${\approx}\,20$ s\\
+Toolchain & Lean \texttt{v4.30.0-rc2}, Mathlib \texttt{701fb6e9}\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 El segundo es un \emph{contraste computacional independiente} de la ant\'ipoda. La ant\'ipoda se
 \emph{extrae} de tres datos---el coproducto, el producto y la counidad---por la recursi\'on
@@ -459,7 +519,7 @@ Connes--Kreimer de manual; $S(\bullet\bullet)=\bullet\bullet$ es la consistencia
 $S(\bullet\bullet)=S(\bullet)^2$; y la columna derecha es uniformemente $\eta\varepsilon$, confirmando
 la ant\'ipoda de dos lados num\'ericamente antes de demostrar una sola l\'inea de ella.
 
-\begin{table}[h]
+\begin{table}[H]
 \centering\footnotesize
 \caption{El n\'ucleo certificado. Todos sin \lean{sorry}; \lean{\#print axioms} sobre las tres
 instancias reporta solo \lean{[propext, Classical.choice, Quot.sound]} (el combinatorio
@@ -487,7 +547,7 @@ $\Delta$\lean{\_mul},\,$\Delta$\lean{\_one} & $\Delta(ab)=\Delta a\,\Delta b$, $
 \end{tabular}
 \end{table}
 
-\begin{table}[h]
+\begin{table}[H]
 \centering\footnotesize
 \caption{Validaci\'on computacional independiente de la ant\'ipoda (salida \lean{\#eval} literal de
 \lean{ConnesKreimerEval.lean}, core Lean, sin Mathlib). Notaci\'on: $\bullet$ el nodo \'unico, $\ell_2$
@@ -513,6 +573,7 @@ $\varnothing$   & $1$                                                   & $1$\\
 \end{tabular}
 \end{table}
 
+\FloatBarrier
 % ---------------------------------------------------------------
 \section{Lo que afirmo, y lo que no}
 \label{sec:limits}
@@ -521,13 +582,12 @@ La matem\'atica es cl\'asica en todo: Connes--Kreimer, Butcher, Foissy, Grossman
 todos previos. La contribuci\'on es la formalizaci\'on, y separo ambas a prop\'osito.
 
 \paragraph{Lo que afirmo como nuevo (como formalizaci\'on).}
-La primera construcci\'on verificada por m\'aquina de la que tengo noticia, en cualquier asistente de
-demostraci\'on---busqu\'e en Lean/Mathlib, el \emph{Archive of Formal Proofs} de Isabelle/HOL y
-Coq/Rocq---del \'algebra de Hopf de Connes--Kreimer / Butcher / Foissy de \'arboles enraizados: el
-coproducto de cortes, su coasociatividad, la compatibilidad de bi\'algebra y una ant\'ipoda
-conexa-graduada, ensambladas en una instancia genuina de Mathlib \lean{HopfAlgebra}. Lo enuncio como
-resultado de b\'usqueda, no como teorema, y agradecer\'e que se me se\~nale cualquier cosa que se me haya
-pasado.
+Hasta donde sabemos---tras una b\'usqueda acotada en Lean/Mathlib, el \emph{Archive of Formal Proofs} de
+Isabelle/HOL y Coq/Rocq---esta es la primera construcci\'on verificada por m\'aquina del \'algebra de
+Hopf de Connes--Kreimer / Butcher / Foissy de \'arboles enraizados: el coproducto de cortes, su
+coasociatividad, la compatibilidad de bi\'algebra y una ant\'ipoda conexa-graduada, ensambladas en una
+instancia genuina de Mathlib \lean{HopfAlgebra}. Es un resultado de b\'usqueda, no un teorema, y se
+agradecer\'a que se se\~nale cualquier cosa que se haya pasado.
 
 \paragraph{Y, en claro, lo que esto no es.}
 \emph{(i)} Esta es el \'algebra \emph{planar} (de Foissy, no conmutativa), construida sobre hijos
@@ -545,7 +605,7 @@ graduada-conexa de Mathlib; la ant\'ipoda se construye por recursi\'on bien fund
 \section{Implicaciones}
 \label{sec:implications}
 
-Tres tipos, en orden decreciente de cu\'an firmemente puedo afirmarlas, y un apunte metodol\'ogico.
+Tres tipos, en orden decreciente de cu\'an firmemente puedo afirmarlas.
 
 \paragraph{Un n\'ucleo certificado reutilizable.}
 El tipo de \'arbol, el coproducto de cortes, la maquinaria de Fubini/permutaci\'on para la
@@ -570,18 +630,10 @@ num\'erica, geometr\'ia pre-Lie---importa. Desconf\'io de tomar prestada esa imp
 en cimientos certificados y en el corpus creciente de matem\'atica formalizada, no en la aplicaci\'on
 inmediata; afirmo lo primero, no lo segundo.
 
-\paragraph{Un apunte metodol\'ogico.}
-Llev\'e a cabo este desarrollo usando un sistema de IA como instrumento de investigaci\'on. Yo fij\'e los
-objetivos---qu\'e estructura formalizar, la estrategia planar-primero, la decisi\'on
-\lean{List}-sobre-\lean{Multiset}, la ruta de la ant\'ipoda espejo para el segundo axioma y la frontera
-a afirmar---y el asistente propuso definiciones, lemas y t\'acticas candidatos, que un bucle de
-compilaci\'on-como-or\'aculo acept\'o o rechaz\'o contra el n\'ucleo. Las decisiones matem\'aticas, el
-alcance y toda afirmaci\'on son m\'ias y de mi responsabilidad; la contabilidad cuidadosa que resulta
----cada enunciado dimensionado a exactamente lo demostrado, la l\'inea planar-versus-conmutativo trazada
-tan n\'itidamente como los teoremas--- es parte de lo que espero que el trabajo muestre: que la
-formalizaci\'on asistida por IA, dirigida y auditada por un humano, puede mantenerse en un est\'andar de
-honestidad \emph{m\'as alto} que la matem\'atica informal, precisamente porque el asistente de
-demostraci\'on, no el asistente, tiene la \'ultima palabra.
+\paragraph{Herramientas.}
+Se us\'o un modelo de lenguaje como asistente de programaci\'on al escribir el desarrollo en Lean; todo
+enunciado fue comprobado de forma independiente por el n\'ucleo de Lean, y las decisiones matem\'aticas y
+las afirmaciones son del autor.
 
 % ---------------------------------------------------------------
 \section{Trabajo relacionado}
@@ -596,77 +648,22 @@ pre-Lie libre de Chapoton--Livernet~\cite{ChapotonLivernet2001}; y el panorama d
 sigue este art\'iculo~\cite{Manchon2008}. En el lado de la formalizaci\'on, Mathlib~\cite{Mathlib2020}
 provee la clase \lean{HopfAlgebra}, \lean{MonoidAlgebra}, \lean{TensorProduct} y una clase abstracta
 \lean{PreLie} que cita a Chapoton--Livernet---pero no construye ning\'un \'arbol enraizado, ning\'un
-coproducto de cortes, ning\'un \'algebra de Hopf combinatoria. Tras buscar en Mathlib, el \emph{Archive
-of Formal Proofs} de Isabelle/HOL y Coq/Rocq, no tengo noticia de una construcci\'on previa verificada
-por m\'aquina del \'algebra de Connes--Kreimer / Butcher / Foissy en ninguno de ellos; lo enuncio como
-resultado de b\'usqueda y agradezco correcciones. Este desarrollo es compa\~nero en m\'etodo de mis
-formalizaciones previas en Lean de la serie Godsil--Gutman / Ihara~\cite{IharaBass}.
+coproducto de cortes, ning\'un \'algebra de Hopf combinatoria (la b\'usqueda que sustenta esto se
+enuncia, con su alcance, en la Secci\'on~\ref{sec:limits}). Este desarrollo es compa\~nero en m\'etodo de
+las formalizaciones previas en Lean del autor en la serie Godsil--Gutman / Ihara~\cite{IharaBass}.
 
-% ---------------------------------------------------------------
-\section{Preguntas para pensar}
-\label{sec:questions}
-
-Una formalizaci\'on cierra algunas preguntas y afila otras. Estas son las que este trabajo me dej\'o
-dando vueltas---abiertas en el sentido que importa, el de que cambian c\'omo se mira el objeto.
-
-\paragraph{1. \textquestiondown Por qu\'e son coasociativos los cortes, siquiera?}
-La coasociatividad no es obvia: nada en ``corta un \'arbol'' promete que cortar dos veces sea ciego al
-orden. En la prueba sale de un hecho---que el operador $\Bplus$ es un $1$-cociclo de Hochschild---y un
-\'unico intercambio combinatorio (Fubini para listas de cortes anidadas). \textquestiondown Es esa la
-\emph{raz\'on}, o solo el mecanismo? La ecuaci\'on del cociclo
-$\Delta\Bplus=\Bplus\otimes1+(\mathrm{id}\otimes\Bplus)\Delta$ parece una condici\'on de coherencia
-impuesta desde fuera; y sin embargo los \'arboles la \emph{satisfacen} por su propia forma recursiva.
-\textquestiondown Qu\'e es anterior: el \'algebra exigiendo coasociatividad, o los \'arboles
-teni\'endola ya?
-
-\paragraph{2. \textquestiondown Qu\'e \emph{sabe} una ant\'ipoda verificada por m\'aquina?}
-En renormalizaci\'on la ant\'ipoda produce los contrat\'erminos---las restas finitas que domestican
-integrales divergentes. Aqu\'i $S$ es una recursi\'on finita y terminante sobre el n\'umero de nodos, y
-el n\'ucleo certifica que invierte la identidad bajo convoluci\'on. El objeto formal no carga ninguna
-f\'isica: ni integral, ni divergencia, ni escala. \textquestiondown Se ha formalizado entonces ``la
-aplicaci\'on de contrat\'erminos'', o solo su esqueleto combinatorio---y es el esqueleto la parte que
-alguna vez fue de verdad matem\'atica, siendo el an\'alisis otra cosa vestida con su ropa?
-
-\paragraph{3. \textquestiondown Es el \'arbol no conmutativo el m\'as fundamental?}
-El \'algebra planar (no conmutativa) fue \emph{m\'as f\'acil} de formalizar que la conmutativa---la
-versi\'on conmutativa necesita un cociente del que la planar est\'a libre. Esto invierte la intuici\'on
-habitual de que los objetos conmutativos son m\'as simples. La teor\'ia de estructura de Foissy sugiere
-que el \'algebra planar es en cierto sentido la ``libre'', con el \'algebra conmutativa de
-Connes--Kreimer como su proyecci\'on. Si el objeto m\'as libre y rico es tambi\'en el m\'as tratable de
-certificar, \textquestiondown qu\'e dice eso sobre d\'onde vive \emph{de verdad} la dificultad---en la
-matem\'atica, o en los cocientes que tomamos por familiaridad?
-
-\paragraph{4. \textquestiondown Por qu\'e comparten \'algebra la renormalizaci\'on y Runge--Kutta?}
-La observaci\'on de Brouder de que las \'algebras de Connes--Kreimer y de Butcher coinciden significa
-que restar infinitos de integrales de Feynman y controlar el error local de un integrador num\'erico de
-EDO son, al nivel de su contabilidad, el \emph{mismo} c\'alculo sobre \'arboles enraizados.
-\textquestiondown Es una coincidencia de la combinatoria---ambos organizan sustituciones iteradas y
-anidadas---o se\~nal de que ``composici\'on de aproximaciones'' tiene un \'algebra universal \'unica, de
-la que f\'isica y num\'erica son dos instancias? Una formalizaci\'on hace del esqueleto compartido
-literalmente un objeto; a\'un no explica la coincidencia.
-
-\paragraph{5. \textquestiondown Qu\'e a\~nade la formalizaci\'on a una estructura cl\'asica?}
-Nada aqu\'i es matem\'atica nueva. Y sin embargo escribirla para que un n\'ucleo la acepte forz\'o
-decisiones que un libro de texto elide: que la coasociatividad es una igualdad \emph{salvo
-permutaci\'on} antes de ser una igualdad de aplicaciones; que el segundo axioma de ant\'ipoda no hace
-falta re-demostrarlo si se toma prestado un argumento de monoide de convoluci\'on; que ``primero en un
-asistente'' es un resultado de b\'usqueda sobre el que hay que ser honesto. \textquestiondown Profundiza
-verificar por m\'aquina un teorema conocido el entendimiento, o solo reubica la confianza---y si el
-asistente puede sostener una estructura tan intrincada \emph{entera}, qu\'e estructuras mayores est\'an
-ahora al alcance que antes no lo estaban?
 
 % ---------------------------------------------------------------
 \section{Conclusi\'on}
 
-Part\'i de la operaci\'on m\'as simple que pude nombrar---cortar un \'arbol enraizado---y segu\'i su
-coherencia, en un asistente de demostraci\'on, hasta un \'algebra de Hopf: el coproducto de cortes, su
-coasociatividad, la compatibilidad del producto de uni\'on disjunta y una ant\'ipoda conexa-graduada,
-ensamblados en una instancia genuina de Mathlib \lean{HopfAlgebra}. Nada de esto es matem\'atica nueva;
-la contribuci\'on es que el \'algebra de Connes--Kreimer / Butcher / Foissy de \'arboles enraizados est\'a
-ahora verificada por m\'aquina donde no pude hallar formalizaci\'on previa, en su forma planar, con un
-n\'ucleo certificado reutilizable. El cociente conmutativo, las condiciones de orden de B-series, el
-\'algebra pre-Lie libre y la renormalizaci\'on de Birkhoff quedan por delante---mapeados, pero sin
-levantar. Lo ofrezco como cimiento y como invitaci\'on.
+Partiendo del coproducto de cortes sobre \'arboles enraizados, este art\'iculo formaliz\'o, en Lean~4 /
+Mathlib, su coasociatividad, la compatibilidad del producto de uni\'on disjunta y una ant\'ipoda
+conexa-graduada, ensambl\'andolos en una instancia genuina de Mathlib \lean{HopfAlgebra}. Nada de esto
+es matem\'atica nueva; la contribuci\'on es que el \'algebra de Connes--Kreimer / Butcher / Foissy de
+\'arboles enraizados est\'a ahora verificada por m\'aquina, en su forma planar, con un n\'ucleo
+certificado reutilizable, donde una b\'usqueda acotada no hall\'o formalizaci\'on previa. El cociente
+conmutativo, las condiciones de orden de B-series, el \'algebra pre-Lie libre y la renormalizaci\'on de
+Birkhoff quedan como trabajo posterior.
 
 \paragraph{Artefactos.} La fuente Lean (sin \lean{sorry}, dependiendo solo de los tres axiomas
 est\'andar) es el fichero autocontenido \lean{ConnesKreimer.lean}, con \lean{Coassoc.lean} (la

@@ -13,6 +13,8 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage{amsmath,amssymb,amsthm,booktabs,graphicx,hyperref}
+\usepackage{float}
+\usepackage{placeins}
 \usepackage{xurl}
 \usepackage[table]{xcolor}
 \definecolor{ggteal}{HTML}{1B6F8C}
@@ -43,9 +45,9 @@
 \title{\bf How a Tree Remembers Its Cuts\\[4pt]
   \large\normalfont The Connes--Kreimer--Foissy Hopf algebra of rooted trees,
   machine-checked in Lean~4}
-\author{Carles Mar\'in\thanks{Formalized with AI assistance (Claude, Anthropic); the mathematics
-and all claims are the author's responsibility. The methodology is discussed in
-Section~\ref{sec:implications}.}\\[3pt]
+\author{Carles Mar\'in\thanks{A large language model was used as a coding assistant; every statement
+was independently verified by the Lean kernel, and all mathematics and claims are the author's
+responsibility.}\\[3pt]
   \normalsize Independent researcher\\
   \normalsize \texttt{karlesmarin@gmail.com}}
 \date{June 2026}
@@ -62,8 +64,10 @@ disjoint-union product, this coproduct, a counit, and an antipode assemble into 
 This is the Connes--Kreimer algebra of renormalization and, read another way, the Butcher algebra of
 Runge--Kutta methods. This paper formalizes it in Lean~4 / Mathlib, all \lean{sorry}-free: the planar
 (Foissy, noncommutative) algebra of rooted trees is registered as a genuine Mathlib
-\lean{HopfAlgebra} instance, the first combinatorial renormalization Hopf algebra in any proof
-assistant that I am aware of. The build splits into four checkable claims. The coproduct is defined by
+\lean{HopfAlgebra} instance. To the best of our knowledge, after a focused search of the Lean/Mathlib,
+Isabelle/HOL and Coq/Rocq libraries, no combinatorial renormalization Hopf algebra of rooted trees had
+previously been formalized in a proof assistant (Section~\ref{sec:limits}). The build splits into four
+checkable claims. The coproduct is defined by
 the Grossman--Larson/$\Bplus$ recursion; coassociativity---about $80\%$ of the work---is proved
 combinatorially up to permutation of cuts and then lifted to the Mathlib equality of linear maps,
 yielding the \lean{Coalgebra} instance. The product is shown compatible
@@ -124,9 +128,9 @@ Mathlib instance.}
 \section{Introduction: three readings of one algebra}
 \label{sec:intro}
 
-\emph{Why should cutting up trees have anything to do with renormalizing a quantum field theory, or
-with the order conditions of a Runge--Kutta method?} Because all three are the same Hopf algebra, and
-this paper is its first formalization.
+The combinatorics of subtracting divergences in perturbative quantum field theory, the order conditions
+of Runge--Kutta methods, and the free pre-Lie algebra are governed by one and the same Hopf algebra of
+rooted trees. This paper formalizes that Hopf algebra in Lean~4.
 
 The objects are the simplest in combinatorics: \emph{rooted trees}, which Cayley counted in the
 nineteenth century~\cite{Cayley1857}, and \emph{forests} (disjoint unions of them). The structure on
@@ -389,14 +393,44 @@ $(\varnothing,\ell_2)$, giving $S(\ell_2)=-\bigl(S(\tg)\cdot\tg+S(\varnothing)\c
 \emph{other} convolution $\mathrm{id}\star S$ was checked to vanish on degree~$\ge1$ and equal $1$ on
 the unit, confirming a genuine two-sided antipode before any formal proof.
 
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  v/.style={circle,draw=ggteal,fill=ggband!70,line width=0.7pt,inner sep=0pt,minimum size=4.5pt},
+  e/.style={ggteal,line width=0.9pt},
+  op/.style={font=\normalsize}]
+% Row 1: S(•) = −•
+\node[op] at (0,0) {$S\bigl(\,$};
+\node[v] (a1) at (0.5,0) {};
+\node[op] at (1.15,0) {$\,\bigr)\;=\;-$};
+\node[v] (a2) at (1.95,0) {};
+% Row 2: S(ℓ2) = •• − ℓ2
+\node[op] at (0,-1.25) {$S\bigl(\,$};
+\node[v] (b0) at (0.5,-1.5) {};
+\node[v] (b1) at (0.5,-1.0) {};
+\draw[e] (b0)--(b1);
+\node[op] at (1.15,-1.25) {$\,\bigr)\;=$};
+\node[v] (c1) at (1.85,-1.25) {};
+\node[v] (c2) at (2.3,-1.25) {};
+\node[op] at (2.85,-1.25) {$-$};
+\node[v] (d0) at (3.4,-1.5) {};
+\node[v] (d1) at (3.4,-1.0) {};
+\draw[e] (d0)--(d1);
+\end{tikzpicture}
+\caption{The antipode on small trees, drawn. \emph{Top:} $S(\bullet)=-\bullet$. \emph{Bottom:}
+$S(\ell_2)=\bullet\bullet-\ell_2$, where $\ell_2$ is the two-node tree (a single edge) and
+$\bullet\bullet$ the forest of two separate nodes (the disjoint-union product $\bullet\cdot\bullet$).
+These are the textbook Connes--Kreimer values, reproduced here by the formalized recursion and
+cross-checked in Table~\ref{tab:eval}.}
+\label{fig:antipode}
+\end{figure}
+
 \begin{theorem}[Hopf algebra, in Lean~4]
 \label{thm:hopf}
 $\HH$ is a Hopf algebra: the antipode $S$ satisfies both
 \keyeq{\mu\,(S\otimes\mathrm{id})\,\Delta=\eta\varepsilon
 =\mu\,(\mathrm{id}\otimes S)\,\Delta.}
-\lean{sorry}-free (\lean{instCKHopf}), axioms \lean{[propext, Classical.choice, Quot.sound]}. To my
-knowledge this is the first combinatorial (Connes--Kreimer / Butcher / Foissy) Hopf algebra of rooted
-trees registered in any proof assistant.
+\lean{sorry}-free (\lean{instCKHopf}), axioms \lean{[propext, Classical.choice, Quot.sound]}.
 \end{theorem}
 
 The two axioms are strikingly asymmetric in cost. The \emph{left} axiom
@@ -433,7 +467,34 @@ the three (\lean{instCKCoalg}, \lean{instCKBialg}, \lean{instCKHopf}) reports th
 \lean{sorryAx}, no extra postulate. The combinatorial coassociativity \lean{coprod\_coassoc} is
 leaner still, needing only \lean{[propext, Quot.sound]}. The single self-contained source file builds
 under \texttt{lake env lean} with exit code $0$ against Lean \texttt{v4.30.0-rc2} and the pinned
-Mathlib. Table~\ref{tab:results} lists each certified ingredient.
+Mathlib. Table~\ref{tab:metrics} gives the development in numbers; Table~\ref{tab:results} lists each
+certified ingredient.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{The development in numbers. Counts are over the three source files; ``theorems/lemmas'' counts
+all \lean{theorem} declarations (Lean uses one keyword for both). The three headline instances are
+\lean{Coalgebra}, \lean{Bialgebra}, \lean{HopfAlgebra}; the other two are the \lean{CoalgebraStruct} and
+\lean{HopfAlgebraStruct} carriers.}
+\label{tab:metrics}
+\rowcolors{2}{ggband!30}{white}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\rowcolor{ggteal}
+{\color{white}\textbf{Quantity}} & {\color{white}\textbf{Value}}\\
+\midrule
+Main source \lean{ConnesKreimer.lean} (lines) & $955$\\
+Standalone coassociativity \lean{Coassoc.lean} (lines) & $242$\\
+\lean{\#eval} validation \lean{ConnesKreimerEval.lean} (lines) & $75$\\
+Theorems / lemmas & $73$\\
+Definitions & $21$\\
+Mathlib instances registered & $5$ (3 headline)\\
+Axiom footprint & \lean{propext, Classical.choice, Quot.sound}\\
+Compile time (warm Mathlib cache) & ${\approx}\,20$ s\\
+Toolchain & Lean \texttt{v4.30.0-rc2}, Mathlib \texttt{701fb6e9}\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 The second is an \emph{independent computational cross-check} of the antipode. The antipode is
 \emph{extracted} from three data---the coproduct, the product, and the counit---by the recursion
@@ -448,7 +509,7 @@ antipode; $S(\bullet\bullet)=\bullet\bullet$ is the consistency $S(\bullet\bulle
 the right-hand column is uniformly $\eta\varepsilon$, confirming the two-sided antipode numerically
 before a line of it was formally proved.
 
-\begin{table}[h]
+\begin{table}[H]
 \centering\footnotesize
 \caption{The certified core. All are \lean{sorry}-free; \lean{\#print axioms} on the three instances
 reports only \lean{[propext, Classical.choice, Quot.sound]} (the combinatorial \lean{coprod\_coassoc}
@@ -476,7 +537,7 @@ $\Delta$\lean{\_mul},\,$\Delta$\lean{\_one} & $\Delta(ab)=\Delta a\,\Delta b$, $
 \end{tabular}
 \end{table}
 
-\begin{table}[h]
+\begin{table}[H]
 \centering\footnotesize
 \caption{Independent computational validation of the antipode (verbatim \lean{\#eval} output of
 \lean{ConnesKreimerEval.lean}, core Lean, no Mathlib). Notation: $\bullet$ the single node, $\ell_2$ the
@@ -502,6 +563,7 @@ $\varnothing$   & $1$                                                   & $1$\\
 \end{tabular}
 \end{table}
 
+\FloatBarrier
 % ---------------------------------------------------------------
 \section{What I claim, and what I do not}
 \label{sec:limits}
@@ -510,12 +572,12 @@ The mathematics is classical: Connes--Kreimer, Butcher, Foissy, Grossman--Larson
 prior. The contribution is the formalization, and I separate the two on purpose.
 
 \paragraph{What I claim as new (as formalization).}
-The first machine-checked construction I am aware of, in any proof assistant---I searched
-Lean/Mathlib, the Isabelle/HOL \emph{Archive of Formal Proofs}, and Coq/Rocq---of the
+To the best of our knowledge---after a focused search of Lean/Mathlib, the Isabelle/HOL
+\emph{Archive of Formal Proofs}, and Coq/Rocq---this is the first machine-checked construction of the
 Connes--Kreimer / Butcher / Foissy Hopf algebra of rooted trees: the cut coproduct, its
 coassociativity, the bialgebra compatibility, and a connected-graded antipode, assembled into a
-genuine Mathlib \lean{HopfAlgebra} instance. I state this as a search result, not a theorem, and would
-welcome a pointer to anything I missed.
+genuine Mathlib \lean{HopfAlgebra} instance. This is a search result, not a theorem, and a pointer to
+anything missed would be welcome.
 
 \paragraph{And, plainly, what this is not.}
 \emph{(i)} This is the \emph{planar} (Foissy, noncommutative) algebra, built on ordered children
@@ -532,7 +594,7 @@ machinery of Mathlib is not invoked; the antipode is built by explicit well-foun
 \section{Implications}
 \label{sec:implications}
 
-Three kinds, in decreasing order of how firmly I can claim them, and a methodological aside.
+Three kinds, in decreasing order of how firmly I can claim them.
 
 \paragraph{A reusable certified core.}
 The tree type, the cut coproduct, the Fubini/permutation machinery for coassociativity, and the
@@ -556,17 +618,10 @@ ships no renormalized amplitude and no integrator. Its value is in certified fou
 growing corpus of formalized mathematics, not in immediate application; I claim the former, not the
 latter.
 
-\paragraph{A methodological aside.}
-I carried out this development using an AI system as a research instrument. I set the targets---which
-structure to formalize, the planar-first strategy, the \lean{List}-over-\lean{Multiset} decision, the
-mirror-antipode route for the second axiom, and the boundary to claim---and the assistant proposed
-candidate definitions, lemmas and tactics, which a build-as-oracle loop accepted or rejected against
-the kernel. The mathematical decisions, the scope, and every claim are mine and my responsibility; the
-careful accounting that results---each statement sized to exactly what was proved, the
-planar-versus-commutative line drawn as sharply as the theorems---is part of what I hope the work
-shows: that AI-assisted formalization, directed and audited by a human, can be held to a \emph{higher}
-standard of honesty than informal mathematics, precisely because the proof assistant, not the
-assistant, has the last word.
+\paragraph{Tools.}
+A large language model was used as a coding assistant in writing the Lean development; every statement
+was independently checked by the Lean kernel, and the mathematical decisions and claims are the
+author's.
 
 % ---------------------------------------------------------------
 \section{Related work}
@@ -581,71 +636,20 @@ description~\cite{ChapotonLivernet2001}; and Manchon's survey, whose recipe this
 follows~\cite{Manchon2008}. On the formalization side, Mathlib~\cite{Mathlib2020} provides the
 \lean{HopfAlgebra} typeclass, \lean{MonoidAlgebra}, \lean{TensorProduct}, and an abstract \lean{PreLie}
 class citing Chapoton--Livernet---but builds no rooted tree, no cut coproduct, and no combinatorial
-Hopf algebra. After searching Mathlib, the Isabelle/HOL \emph{Archive of Formal Proofs}, and
-Coq/Rocq, I am not aware of a prior machine-checked construction of the Connes--Kreimer / Butcher /
-Foissy algebra in any of them; I state this as a search result and welcome corrections. This
-development is a companion in method to my earlier Lean formalizations in the Godsil--Gutman /
+Hopf algebra (the search supporting this is stated, with its scope, in Section~\ref{sec:limits}). This
+development is a companion in method to the author's earlier Lean formalizations in the Godsil--Gutman /
 Ihara series~\cite{IharaBass}.
-
-% ---------------------------------------------------------------
-\section{Questions to think with}
-\label{sec:questions}
-
-A formalization closes some questions and sharpens others. These are the ones this work left me turning
-over---open in the sense that matters, that they change how one looks at the object.
-
-\paragraph{1. Why are the cuts coassociative at all?}
-Coassociativity is not obvious: nothing in ``cut a tree'' promises that cutting twice is order-blind.
-In the proof it falls out of one fact---the $\Bplus$ map is a Hochschild $1$-cocycle---and one
-combinatorial swap (Fubini for nested cut-lists). Is that the \emph{reason}, or only the mechanism? The
-cocycle equation $\Delta\Bplus=\Bplus\otimes1+(\mathrm{id}\otimes\Bplus)\Delta$ looks like a coherence
-condition imposed from outside; yet trees \emph{satisfy} it by their own recursive shape. Which is prior:
-the algebra demanding coassociativity, or the trees already having it?
-
-\paragraph{2. What does a machine-checked antipode \emph{know}?}
-In renormalization the antipode produces counterterms---the finite subtractions that tame divergent
-integrals. Here $S$ is a finite, terminating recursion over node count, and the kernel certifies it
-inverts the identity under convolution. The formal object carries none of the physics: no integral, no
-divergence, no scale. Has one then formalized ``the counterterm map,'' or only its combinatorial
-skeleton---and is the skeleton the part that was ever really mathematics, the analysis being something
-else wearing its clothes?
-
-\paragraph{3. Is the noncommutative tree the more fundamental one?}
-The planar (noncommutative) algebra was \emph{easier} to formalize than the commutative one---the
-commutative version needs a quotient that the planar version is free of. This inverts the usual
-intuition that commutative objects are simpler. Foissy's structure theory suggests the planar algebra
-is in a sense the ``free'' one, with the commutative Connes--Kreimer algebra its projection. If the
-freer, richer object is also the more tractable to certify, what does that say about where difficulty
-\emph{actually} lives---in the mathematics, or in the quotients we take for familiarity?
-
-\paragraph{4. Why do renormalization and Runge--Kutta share an algebra?}
-Brouder's observation that the Connes--Kreimer and Butcher algebras coincide means that subtracting
-infinities from Feynman integrals and controlling the local error of a numerical ODE solver are, at the
-level of their bookkeeping, the \emph{same} computation on rooted trees. Is this a coincidence of
-combinatorics---both happen to organize iterated, nested substitutions---or a sign that ``composition of
-approximations'' has a single universal algebra, of which physics and numerics are two instances? A
-formalization makes the shared skeleton literally one object; it does not yet explain the coincidence.
-
-\paragraph{5. What does formalization add to a classical structure?}
-Nothing here is new mathematics. Yet writing it so a kernel accepts it forced decisions a textbook
-elides: that coassociativity is an equality \emph{up to permutation} before it is an equality of maps;
-that the second antipode axiom need not be re-proved if one borrows a convolution-monoid argument; that
-``first in a proof assistant'' is a search result one must be honest about. Does machine-checking a known
-theorem deepen understanding, or only relocate trust---and if the proof assistant can hold a structure
-this intricate \emph{whole}, what larger structures are now within reach that were not before?
 
 % ---------------------------------------------------------------
 \section{Conclusion}
 
-I set out from the simplest operation I could name---cutting a rooted tree---and followed its
-coherence, in a proof assistant, all the way to a Hopf algebra: the coproduct of cuts, their
+Starting from the cut coproduct on rooted trees, this paper formalized, in Lean~4 / Mathlib, its
 coassociativity, the compatibility of the disjoint-union product, and a connected-graded antipode,
-assembled into a genuine Mathlib \lean{HopfAlgebra} instance. None of this is new mathematics; the
+assembling them into a genuine Mathlib \lean{HopfAlgebra} instance. None of this is new mathematics; the
 contribution is that the Connes--Kreimer / Butcher / Foissy algebra of rooted trees is now
-machine-verified where I could find no prior formalization, in its planar form, with a reusable
-certified core. The commutative quotient, B-series order conditions, the free pre-Lie algebra, and
-Birkhoff renormalization remain ahead---mapped, but unraised. I offer this as a foundation and an
-invitation.
+machine-verified, in its planar form, with a reusable certified core, where a focused search found no
+prior formalization. The commutative quotient, B-series order conditions, the free pre-Lie algebra, and
+Birkhoff renormalization remain as follow-on work.
 
 \paragraph{Artifacts.} The Lean source (\lean{sorry}-free, depending only on the three standard
 axioms) is the self-contained file \lean{ConnesKreimer.lean}, with \lean{Coassoc.lean} (the standalone

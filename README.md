@@ -96,15 +96,14 @@ against hand-computed cuts, plus the independent two-sided `id ⋆ S = η∘ε` 
   author = {Mar\'in, Carles},
   title  = {How a Tree Remembers Its Cuts: the Connes--Kreimer--Foissy Hopf Algebra of Rooted Trees, Machine-Checked in Lean 4},
   year   = {2026},
-  note   = {First combinatorial renormalization Hopf algebra in any ITP. \url{https://github.com/karlesmarin/connes-kreimer-lean}}
+  note   = {Planar (Foissy) combinatorial renormalization Hopf algebra in Lean 4. \url{https://github.com/karlesmarin/connes-kreimer-lean}}
 }
 ```
 
 ## Author and license
 
-**Carles Marín** (independent researcher, `karlesmarin@gmail.com`). The Lean formalization was carried
-out with Claude (Anthropic) as an AI research instrument under a build-as-oracle loop: the assistant
-proposed definitions and proofs, the Lean kernel verified or rejected each, and all design decisions,
-mathematics, and claims are the author's responsibility. The kernel has the last word.
+**Carles Marín** (independent researcher, `karlesmarin@gmail.com`). A large language model was used as a
+coding assistant; every statement was independently verified by the Lean kernel, and all mathematics and
+claims are the author's responsibility.
 
 Licensed under the **Apache License 2.0** — see [`LICENSE`](LICENSE).
