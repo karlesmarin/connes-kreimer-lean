@@ -1,5 +1,7 @@
 # The Connes–Kreimer Hopf Algebra of Rooted Trees, in Lean 4
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20762280.svg)](https://doi.org/10.5281/zenodo.20762280)
+
 A machine-checked formalization in **Lean 4 / Mathlib** of the **Connes–Kreimer / Butcher / Foissy
 Hopf algebra of rooted trees** — the combinatorial Hopf algebra behind perturbative renormalization
 and the order theory of Runge–Kutta methods. Every headline result is **`sorry`-free**: `#print axioms`
@@ -96,6 +98,7 @@ against hand-computed cuts, plus the independent two-sided `id ⋆ S = η∘ε` 
   author = {Mar\'in, Carles},
   title  = {How a Tree Remembers Its Cuts: the Connes--Kreimer--Foissy Hopf Algebra of Rooted Trees, Machine-Checked in Lean 4},
   year   = {2026},
+  doi    = {10.5281/zenodo.20762280},
   note   = {Planar (Foissy) combinatorial renormalization Hopf algebra in Lean 4. \url{https://github.com/karlesmarin/connes-kreimer-lean}}
 }
 ```

@@ -96,9 +96,9 @@ El primero dice que los cortes de un \'arbol son coherentes; el segundo, que tod
 bi\'algebra, Secci\'on~\ref{sec:bialgebra}; la ant\'ipoda, Secci\'on~\ref{sec:antipode}) conduce a
 ellos. Las f\'ormulas portantes van enmarcadas; los l\'imites honestos (Secci\'on~\ref{sec:limits}) se
 enuncian tan claramente como los resultados.\footnote{\emph{Reproducibilidad.} La fuente Lean es el
-\'unico fichero autocontenido \lean{ck\_coalg.lean}, compilado contra Lean \texttt{v4.30.0-rc2} y el
+\'unico fichero autocontenido \lean{ConnesKreimer.lean}, compilado contra Lean \texttt{v4.30.0-rc2} y el
 commit fijado de Mathlib \texttt{701fb6e9c3}. Reprod\'uzcase con
-\texttt{lake exe cache get \&\& lake env lean ck\_coalg.lean}; el fichero termina con \lean{\#print
+\texttt{lake exe cache get \&\& lake env lean ConnesKreimer.lean}; el fichero termina con \lean{\#print
 axioms} para las tres instancias, cada una reportando \lean{[propext, Classical.choice, Quot.sound]} y
 ning\'un \lean{sorryAx}. El coproducto y la ant\'ipoda se validaron adem\'as con \lean{\#eval} contra
 cortes calculados a mano (\lean{ConnesKreimerEval.lean}).}
@@ -582,12 +582,20 @@ La matem\'atica es cl\'asica en todo: Connes--Kreimer, Butcher, Foissy, Grossman
 todos previos. La contribuci\'on es la formalizaci\'on, y separo ambas a prop\'osito.
 
 \paragraph{Lo que afirmo como nuevo (como formalizaci\'on).}
-Hasta donde sabemos---tras una b\'usqueda acotada en Lean/Mathlib, el \emph{Archive of Formal Proofs} de
-Isabelle/HOL y Coq/Rocq---esta es la primera construcci\'on verificada por m\'aquina del \'algebra de
-Hopf de Connes--Kreimer / Butcher / Foissy de \'arboles enraizados: el coproducto de cortes, su
+No conocemos ninguna construcci\'on previa verificada por m\'aquina del \'algebra de
+Hopf de Connes--Kreimer / Butcher / Foissy de \'arboles enraizados---el coproducto de cortes, su
 coasociatividad, la compatibilidad de bi\'algebra y una ant\'ipoda conexa-graduada, ensambladas en una
-instancia genuina de Mathlib \lean{HopfAlgebra}. Es un resultado de b\'usqueda, no un teorema, y se
-agradecer\'a que se se\~nale cualquier cosa que se haya pasado.
+instancia genuina de Mathlib \lean{HopfAlgebra}. Para que la afirmaci\'on sea reproducible y no
+ret\'orica, enuncio expl\'icitamente la b\'usqueda (realizada el 2026-06-19). Cubri\'o: \emph{(a)}
+Mathlib, c\'odigo completo, para los identificadores y cadenas \lean{RootedTree}, \lean{ConnesKreimer},
+\lean{Butcher}, \lean{Foissy}, \lean{PreLie} y \lean{HopfAlgebra}; \emph{(b)} el \emph{Archive of Formal
+Proofs} de Isabelle/HOL, \'indice de entradas y texto completo, para \emph{rooted tree},
+\emph{Connes--Kreimer}, \emph{Butcher group} y \emph{Hopf algebra of trees}; y \emph{(c)} Coq/Rocq---el
+\'indice de paquetes opam, MathComp y el Coq Package Index---para los mismos t\'erminos. Mathlib lleva
+las clases abstractas \lean{HopfAlgebra} y \lean{PreLie} pero no construye ning\'un objeto de \'arbol
+enraizado; las b\'usquedas en AFP y Coq no arrojaron ning\'un \'algebra de Hopf de renormalizaci\'on
+combinatoria de \'arboles. Es un resultado de b\'usqueda, no un teorema; se agradecer\'a---y se
+citar\'a con gusto---que se se\~nale cualquier cosa que se haya pasado.
 
 \paragraph{Y, en claro, lo que esto no es.}
 \emph{(i)} Esta es el \'algebra \emph{planar} (de Foissy, no conmutativa), construida sobre hijos
@@ -652,6 +660,41 @@ coproducto de cortes, ning\'un \'algebra de Hopf combinatoria (la b\'usqueda que
 enuncia, con su alcance, en la Secci\'on~\ref{sec:limits}). Este desarrollo es compa\~nero en m\'etodo de
 las formalizaciones previas en Lean del autor en la serie Godsil--Gutman / Ihara~\cite{IharaBass}.
 
+La Tabla~\ref{tab:mathlib} precisa la relaci\'on con Mathlib: lo que la biblioteca ya ten\'ia, lo que
+este trabajo a\~nade y lo que queda abierto. Enunciar la \'ultima columna---las estructuras \emph{no}
+construidas---es tanto el punto como la primera: traza con honestidad la frontera de la contribuci\'on y
+nombra la agenda de la Secci\'on~\ref{sec:implications}.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Este trabajo frente a Mathlib. Las clases ``abstractas'' son las clases algebraicas generales
+que Mathlib provee; las filas de ``objeto'' son las estructuras concretas de \'arboles enraizados. La
+contribuci\'on son exactamente las filas \emph{no\,$\to$\,s\'i}; las filas \emph{no\,$\to$\,no} son la
+agenda aplazada (Secci\'on~\ref{sec:implications}), no omisiones ocultas tras el titular.}
+\label{tab:mathlib}
+\rowcolors{2}{ggband!30}{white}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\rowcolor{ggteal}
+{\color{white}\textbf{Estructura}} & {\color{white}\textbf{En Mathlib}} & {\color{white}\textbf{Este trabajo}}\\
+\midrule
+Clase abstracta \lean{HopfAlgebra} / \lean{Bialgebra} / \lean{Coalgebra} & s\'i & usada\\
+Clase abstracta \lean{PreLie} (cita Chapoton--Livernet) & s\'i & no instanciada\\
+\lean{MonoidAlgebra}, \lean{TensorProduct}, \lean{WithConv} & s\'i & usadas\\
+\'Arboles / bosques enraizados (el objeto) & no & \textbf{s\'i}\\
+Coproducto de cortes $\Delta$ (cociclo $\Bplus$) & no & \textbf{s\'i}\\
+Coasociatividad de los cortes & no & \textbf{s\'i}\\
+Instancia \lean{Bialgebra} sobre \'arboles & no & \textbf{s\'i}\\
+Ant\'ipoda conexa-graduada & no & \textbf{s\'i}\\
+Instancia \lean{HopfAlgebra} sobre \'arboles & no & \textbf{s\'i}\\
+Cociente conmutativo (Butcher/CK) & no & no (agenda)\\
+B-series / condiciones de orden de Runge--Kutta & no & no (agenda)\\
+\'Algebra pre-Lie libre (el objeto) & no & no (agenda)\\
+Descomposici\'on de Birkhoff / BPHZ & no & no (agenda)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
 
 % ---------------------------------------------------------------
 \section{Conclusi\'on}
@@ -669,8 +712,8 @@ Birkhoff quedan como trabajo posterior.
 est\'andar) es el fichero autocontenido \lean{ConnesKreimer.lean}, con \lean{Coassoc.lean} (la
 coasociatividad combinatoria aut\'onoma) y \lean{ConnesKreimerEval.lean} (la validaci\'on con \lean{\#eval}).
 Verif\'iquese la huella de axiomas con, p.ej., \lean{\#print axioms CK.instCKHopf} $\rightsquigarrow$
-\lean{[propext, Classical.choice, Quot.sound]}. La publicaci\'on (repositorio y DOI de Zenodo) acompa\~na
-a la difusi\'on.
+\lean{[propext, Classical.choice, Quot.sound]}. El artefacto est\'a archivado en Zenodo, DOI
+\texttt{10.5281/zenodo.20762280}, y replicado en \url{https://github.com/karlesmarin/connes-kreimer-lean}.
 
 \begin{thebibliography}{99}
 \bibitem{Brouder2000} C.~Brouder, \emph{Runge--Kutta methods and renormalization}, Eur. Phys. J. C

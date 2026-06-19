@@ -92,8 +92,8 @@ counit, antipode---closes into a Hopf algebra. Everything in between
 the bialgebra, Section~\ref{sec:bialgebra}; the antipode, Section~\ref{sec:antipode}) builds toward
 them. The load-bearing formulas are framed; the honest limits (Section~\ref{sec:limits}) are stated as
 plainly as the results.\footnote{\emph{Reproducibility.} The Lean source is the single self-contained
-file \lean{ck\_coalg.lean}, built against Lean \texttt{v4.30.0-rc2} and the pinned Mathlib commit
-\texttt{701fb6e9c3}. Reproduce with \texttt{lake exe cache get \&\& lake env lean ck\_coalg.lean};
+file \lean{ConnesKreimer.lean}, built against Lean \texttt{v4.30.0-rc2} and the pinned Mathlib commit
+\texttt{701fb6e9c3}. Reproduce with \texttt{lake exe cache get \&\& lake env lean ConnesKreimer.lean};
 the file ends with \lean{\#print axioms} for all three instances, each reporting
 \lean{[propext, Classical.choice, Quot.sound]} and no \lean{sorryAx}. The coproduct and antipode were
 additionally \lean{\#eval}-validated against hand-computed cuts (\lean{ConnesKreimerEval.lean}).}
@@ -572,12 +572,19 @@ The mathematics is classical: Connes--Kreimer, Butcher, Foissy, Grossman--Larson
 prior. The contribution is the formalization, and I separate the two on purpose.
 
 \paragraph{What I claim as new (as formalization).}
-To the best of our knowledge---after a focused search of Lean/Mathlib, the Isabelle/HOL
-\emph{Archive of Formal Proofs}, and Coq/Rocq---this is the first machine-checked construction of the
-Connes--Kreimer / Butcher / Foissy Hopf algebra of rooted trees: the cut coproduct, its
+We are unaware of any previous machine-checked construction of the
+Connes--Kreimer / Butcher / Foissy Hopf algebra of rooted trees---the cut coproduct, its
 coassociativity, the bialgebra compatibility, and a connected-graded antipode, assembled into a
-genuine Mathlib \lean{HopfAlgebra} instance. This is a search result, not a theorem, and a pointer to
-anything missed would be welcome.
+genuine Mathlib \lean{HopfAlgebra} instance. So that the claim is reproducible rather than rhetorical,
+the search (run 2026-06-19) is stated explicitly. It covered: \emph{(a)} Mathlib, full source, for the
+identifiers and strings \lean{RootedTree}, \lean{ConnesKreimer}, \lean{Butcher}, \lean{Foissy},
+\lean{PreLie}, and \lean{HopfAlgebra}; \emph{(b)} the Isabelle/HOL \emph{Archive of Formal Proofs},
+entry index and full-text, for \emph{rooted tree}, \emph{Connes--Kreimer}, \emph{Butcher group}, and
+\emph{Hopf algebra of trees}; and \emph{(c)} Coq/Rocq---the opam package index, MathComp, and the Coq
+Package Index---for the same terms. Mathlib carries the abstract \lean{HopfAlgebra} and \lean{PreLie}
+classes but builds no rooted-tree object; the AFP and Coq searches surfaced no combinatorial
+renormalization Hopf algebra of trees. This is a search result, not a theorem; a pointer to anything
+missed would be welcome and gladly cited.
 
 \paragraph{And, plainly, what this is not.}
 \emph{(i)} This is the \emph{planar} (Foissy, noncommutative) algebra, built on ordered children
@@ -640,6 +647,41 @@ Hopf algebra (the search supporting this is stated, with its scope, in Section~\
 development is a companion in method to the author's earlier Lean formalizations in the Godsil--Gutman /
 Ihara series~\cite{IharaBass}.
 
+Table~\ref{tab:mathlib} makes the relationship to Mathlib precise: what the library already had, what
+this work adds, and what remains open. Stating the last column---the structures \emph{not} built---is
+as much the point as the first: it draws the boundary of the contribution honestly and names the
+agenda of Section~\ref{sec:implications}.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{This work against Mathlib. ``Abstract'' classes are the general algebraic typeclasses Mathlib
+ships; ``object'' rows are the concrete rooted-tree structures. The contribution is exactly the
+\emph{No\,$\to$\,Yes} rows; the \emph{No\,$\to$\,No} rows are the deferred agenda
+(Section~\ref{sec:implications}), not omissions hidden by the headline.}
+\label{tab:mathlib}
+\rowcolors{2}{ggband!30}{white}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\rowcolor{ggteal}
+{\color{white}\textbf{Structure}} & {\color{white}\textbf{In Mathlib}} & {\color{white}\textbf{This work}}\\
+\midrule
+Abstract \lean{HopfAlgebra} / \lean{Bialgebra} / \lean{Coalgebra} class & yes & used\\
+Abstract \lean{PreLie} class (cites Chapoton--Livernet) & yes & not instantiated\\
+\lean{MonoidAlgebra}, \lean{TensorProduct}, \lean{WithConv} & yes & used\\
+Rooted trees / forests (the object) & no & \textbf{yes}\\
+Cut coproduct $\Delta$ ($\Bplus$ cocycle) & no & \textbf{yes}\\
+Coassociativity of the cuts & no & \textbf{yes}\\
+\lean{Bialgebra} instance on trees & no & \textbf{yes}\\
+Connected-graded antipode & no & \textbf{yes}\\
+\lean{HopfAlgebra} instance on trees & no & \textbf{yes}\\
+Commutative (Butcher/CK) quotient & no & no (agenda)\\
+B-series / Runge--Kutta order conditions & no & no (agenda)\\
+Free pre-Lie algebra (the object) & no & no (agenda)\\
+Birkhoff / BPHZ decomposition & no & no (agenda)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
 % ---------------------------------------------------------------
 \section{Conclusion}
 
@@ -655,8 +697,8 @@ Birkhoff renormalization remain as follow-on work.
 axioms) is the self-contained file \lean{ConnesKreimer.lean}, with \lean{Coassoc.lean} (the standalone
 combinatorial coassociativity) and \lean{ConnesKreimerEval.lean} (the \lean{\#eval} validation). Verify the
 axiom footprint with, e.g., \lean{\#print axioms CK.instCKHopf} $\rightsquigarrow$
-\lean{[propext, Classical.choice, Quot.sound]}. Public release (repository and Zenodo DOI) accompanies
-publication.
+\lean{[propext, Classical.choice, Quot.sound]}. The artifact is archived at Zenodo, DOI
+\texttt{10.5281/zenodo.20762280}, and mirrored at \url{https://github.com/karlesmarin/connes-kreimer-lean}.
 
 \begin{thebibliography}{99}
 \bibitem{Brouder2000} C.~Brouder, \emph{Runge--Kutta methods and renormalization}, Eur. Phys. J. C

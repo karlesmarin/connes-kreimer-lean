@@ -24,6 +24,7 @@ keywords:
   - renormalization
   - formalization of mathematics
 license: Apache-2.0
+doi: 10.5281/zenodo.20762280
 repository-code: "https://github.com/karlesmarin/connes-kreimer-lean"
 version: "1.0.0"
 date-released: "2026-06-19"
