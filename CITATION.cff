@@ -1,19 +1,22 @@
 cff-version: 1.2.0
 message: "If you use this formalization, please cite it as below."
-title: "How a Tree Remembers Its Cuts: the Connes–Kreimer–Foissy Hopf Algebra of Rooted Trees, Machine-Checked in Lean 4"
+title: "The Connes–Kreimer / Butcher Hopf Algebra of Rooted Trees and Its Commutative Quotient, Machine-Checked in Lean 4"
 authors:
   - family-names: "Marín"
     given-names: "Carles"
     email: karlesmarin@gmail.com
     affiliation: "Independent researcher"
+    orcid: "https://orcid.org/0009-0007-5637-9688"
 abstract: >
-  A machine-checked formalization in Lean 4 / Mathlib of the Connes–Kreimer / Butcher / Foissy
-  Hopf algebra of (planar) rooted trees — the combinatorial Hopf algebra behind perturbative
-  renormalization and the order theory of Runge–Kutta methods. The cut coproduct, its
-  coassociativity, the bialgebra compatibility, and a connected-graded antipode are assembled into a
-  genuine Mathlib HopfAlgebra instance, all sorry-free (axioms: propext, Classical.choice,
-  Quot.sound). To the best of our knowledge the first combinatorial renormalization Hopf algebra in
-  any proof assistant.
+  A machine-checked formalization in Lean 4 / Mathlib of the Connes–Kreimer / Butcher / Foissy Hopf
+  algebra of rooted trees and its commutative (Butcher / Connes–Kreimer) quotient. Part I builds the
+  planar (Foissy, noncommutative) algebra — the admissible-cut coproduct, its coassociativity, the
+  bialgebra compatibility, and a connected-graded antipode — as a Mathlib HopfAlgebra instance. Part II
+  builds the commutative quotient H_ab = H/(ab−ba) via RingQuot and proves the first Eulerian idempotent
+  is idempotent on it, e⁽¹⁾∘e⁽¹⁾ = e⁽¹⁾ — exactly the property that fails on the planar algebra (the
+  cherry counterexample, also formalized) — together with the Adams ladder (Ψ₋₁ = S, the eigenvalue on
+  primitives, Ψⁱ∘e⁽¹⁾ = i·e⁽¹⁾) and a formal-logarithm keystone (logOf_mul, logOf_pow) currently absent
+  from Mathlib. All headline results are sorry-free (axioms: propext, Classical.choice, Quot.sound).
 keywords:
   - Lean 4
   - Mathlib
@@ -22,9 +25,20 @@ keywords:
   - Butcher group
   - rooted trees
   - renormalization
+  - Eulerian idempotent
+  - Adams operators
+  - commutative quotient
   - formalization of mathematics
+  - interactive theorem proving
 license: Apache-2.0
 doi: 10.5281/zenodo.20762280
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.20762280
+    description: "Part I — How a Tree Remembers Its Cuts (planar Hopf algebra)"
+  - type: doi
+    value: 10.5281/zenodo.20774821
+    description: "Part II — How a Tree Forgets Its Order (commutative quotient, Eulerian idempotent)"
 repository-code: "https://github.com/karlesmarin/connes-kreimer-lean"
-version: "1.0.0"
-date-released: "2026-06-19"
+version: "2.0.0"
+date-released: "2026-06-20"

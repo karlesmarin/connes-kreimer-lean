@@ -1,6 +1,7 @@
-# The Connes–Kreimer Hopf Algebra of Rooted Trees, in Lean 4
+# The Connes–Kreimer / Butcher Hopf Algebra of Rooted Trees — and its commutative quotient — in Lean 4
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20762280.svg)](https://doi.org/10.5281/zenodo.20762280)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20774821.svg)](https://doi.org/10.5281/zenodo.20774821)
 
 A machine-checked formalization in **Lean 4 / Mathlib** of the **Connes–Kreimer / Butcher / Foissy
 Hopf algebra of rooted trees** — the combinatorial Hopf algebra behind perturbative renormalization
@@ -42,21 +43,47 @@ The carrier is `H k := MonoidAlgebra k (FreeMonoid RTree)` — the free module o
 concatenation product. The grafting operator `B₊` is the `node` constructor. A hand-checkable example:
 `Δ(•) = •⊗1 + 1⊗•`, `Δ(ℓ₂) = ℓ₂⊗1 + 1⊗ℓ₂ + •⊗•`, and `S(•) = −•`, `S(ℓ₂) = •• − ℓ₂`.
 
-## The paper
+## Part II — the commutative quotient and the Eulerian idempotent
 
-**How a Tree Remembers Its Cuts: the Connes–Kreimer–Foissy Hopf algebra of rooted trees,
-machine-checked in Lean 4** — English ([`rooted-trees-hopf-lean.pdf`](rooted-trees-hopf-lean.pdf)) and
-Spanish ([`rooted-trees-hopf-lean-es.pdf`](rooted-trees-hopf-lean-es.pdf)) editions.
+The companion paper **How a Tree Forgets Its Order** closes Part I's deferred agenda: it builds the
+**commutative** (Butcher / Connes–Kreimer) algebra `H_ab = H/(ab−ba)` as a Mathlib `HopfAlgebra`
+(`CK.instHabHopf`, the abelianization via Mathlib's `RingQuot`), and proves the first **Eulerian
+idempotent** is idempotent on it — `e⁽¹⁾ ∘ e⁽¹⁾ = e⁽¹⁾` (`CK.eulerian1_idem_ab`) — the property that
+**fails** on the planar algebra (the cherry counterexample, also formalized). Commutativity is the
+operative hypothesis.
+
+| Lean name | Statement |
+|---|---|
+| `CK.instHabHopf` | `H_ab` is a Mathlib `HopfAlgebra` (abelianization via `RingQuot`) |
+| `PowerSeries.logOf_mul`, `logOf_pow` | `log(fg)=log f+log g`, `log(fⁿ)=n·log f`, by antiderivative uniqueness (**currently absent from Mathlib**) |
+| `CK.adamsAb_mul`, `CK.adamsAb_comp` | Adams operators are algebra morphisms on `H_ab`; `Ψᵖ∘Ψq = Ψ^{pq}` |
+| `CK.adamsAb_comp_JcAb_pow`, `CK.star_identity` | the eigen-transport `J_ab ↦ Yᵖ−1`, evaluated at the per-degree-nilpotent `J_ab` |
+| `CK.adamsAb_eigen` | `Ψⁱ ∘ e⁽¹⁾ = i·e⁽¹⁾` (Adams eigen-relation) |
+| `CK.alternating_choose_weighted`, `CK.brickC` | `Σᵢ(−1)^{j−i}C(j,i)·i = δ_{j,1}` (finite-difference collapse) |
+| **`CK.eulerian1_idem_ab`** | **`e⁽¹⁾ ∘ e⁽¹⁾ = e⁽¹⁾` on `H_ab`** |
+
+The keystone `PowerSeries.logOf_mul` / `logOf_pow` is independent of trees — a candidate for upstream
+inclusion in Mathlib — and is also tracked standalone in [`PowerSeriesLogMul.lean`](PowerSeriesLogMul.lean).
+
+## The papers
+
+**I. How a Tree Remembers Its Cuts** — the planar Hopf algebra — English
+([`rooted-trees-hopf-lean.pdf`](rooted-trees-hopf-lean.pdf)) and Spanish
+([`rooted-trees-hopf-lean-es.pdf`](rooted-trees-hopf-lean-es.pdf)). DOI `10.5281/zenodo.20762280`.
+
+**II. How a Tree Forgets Its Order** — the commutative quotient and the Eulerian idempotent — English
+([`eulerian-idempotent-lean.pdf`](eulerian-idempotent-lean.pdf)) and Spanish
+([`eulerian-idempotent-lean-es.pdf`](eulerian-idempotent-lean-es.pdf)). DOI `10.5281/zenodo.20774821`.
 
 ## What this is, and what it is not
 
 The mathematics is **classical throughout** — Connes–Kreimer (1998), Butcher, Foissy, Grossman–Larson,
 Manchon. The contribution is the **formalization**. Specifically:
 
-- This is the **planar (Foissy, noncommutative)** algebra, on ordered children (`List`). The classical
-  **commutative** Connes–Kreimer / Butcher algebra is its abelianization (the quotient by reordering
-  children), which is **not** built here; the hard proof (coassociativity) is done once on the
-  quotient-free type, and descending to the commutative quotient is deferred follow-on work.
+- Part I is the **planar (Foissy, noncommutative)** algebra, on ordered children (`List`). Its
+  abelianization — the classical **commutative** Connes–Kreimer / Butcher algebra — is built in
+  **Part II** (`CK.instHabHopf`, via `RingQuot`); the hard proof (coassociativity) is done once on the
+  quotient-free type and transported, not re-run.
 - It formalizes the **algebraic Hopf structure, not its uses**: no B-series order condition, no
   Birkhoff/BPHZ decomposition, no pre-Lie bracket is proved here. Those are the agenda below.
 - "First in a proof assistant" is a **search result, not a theorem**; pointers to anything missed are
@@ -100,6 +127,14 @@ against hand-computed cuts, plus the independent two-sided `id ⋆ S = η∘ε` 
   year   = {2026},
   doi    = {10.5281/zenodo.20762280},
   note   = {Planar (Foissy) combinatorial renormalization Hopf algebra in Lean 4. \url{https://github.com/karlesmarin/connes-kreimer-lean}}
+}
+
+@misc{Marin2026EulerianIdempotentLean,
+  author = {Mar\'in, Carles},
+  title  = {How a Tree Forgets Its Order: the Eulerian Idempotent and the Adams Spectrum on the Commutative Connes--Kreimer--Butcher Hopf Algebra of Rooted Trees, Machine-Checked in Lean 4},
+  year   = {2026},
+  doi    = {10.5281/zenodo.20774821},
+  note   = {Commutative quotient and the first Eulerian idempotency in Lean 4. \url{https://github.com/karlesmarin/connes-kreimer-lean}}
 }
 ```
 

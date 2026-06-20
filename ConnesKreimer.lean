@@ -1,6 +1,119 @@
 import Mathlib
 open scoped TensorProduct
 
+/-! PowerSeries keystone (logOf additivity + power law + coeff form), pasted from
+    `PowerSeriesLogMul.lean` (proven sorry-free standalone) so `ConnesKreimer.lean` is self-contained
+    for the eigen-transport. All dependencies come from `import Mathlib`. -/
+namespace PowerSeries
+variable {A : Type*} [CommRing A] [Algebra ℚ A]
+
+theorem one_add_X_mul_deriv_log : (1 + X : A⟦X⟧) * d⁄dX A (log A) = 1 := by
+  rw [deriv_log]; ext n
+  rw [add_mul, one_mul, map_add, coeff_one]
+  rcases Nat.eq_zero_or_pos n with hn | hn
+  · subst hn; simp [coeff_zero_X_mul, coeff_mk]
+  · obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : n ≠ 0)
+    rw [coeff_succ_X_mul, coeff_mk, coeff_mk, if_neg (Nat.succ_ne_zero m), ← map_add]
+    simp only [Nat.succ_eq_add_one]
+    rw [show ((-1 : ℚ) ^ (m + 1) + (-1) ^ m) = 0 by ring, map_zero]
+
+theorem deriv_log_subst_mul {h : A⟦X⟧} (hh : constantCoeff h = 1) :
+    (d⁄dX A (log A)).subst (h - 1) * h = 1 := by
+  have hS : HasSubst (h - 1 : A⟦X⟧) := HasSubst.of_constantCoeff_zero' (by simp [hh])
+  have hsub1 : (1 : A⟦X⟧).subst (h - 1) = 1 := by rw [← coe_substAlgHom hS, map_one]
+  have hsub : (1 + X : A⟦X⟧).subst (h - 1) = h := by rw [subst_add hS, hsub1, subst_X hS]; ring
+  calc (d⁄dX A (log A)).subst (h - 1) * h
+      = h * (d⁄dX A (log A)).subst (h - 1) := by ring
+    _ = ((1 + X : A⟦X⟧).subst (h - 1)) * (d⁄dX A (log A)).subst (h - 1) := by rw [hsub]
+    _ = ((1 + X : A⟦X⟧) * d⁄dX A (log A)).subst (h - 1) := by rw [subst_mul hS]
+    _ = (1 : A⟦X⟧).subst (h - 1) := by rw [one_add_X_mul_deriv_log]
+    _ = 1 := hsub1
+
+theorem deriv_logOf_mul {h : A⟦X⟧} (hh : constantCoeff h = 1) :
+    d⁄dX A (logOf h) * h = d⁄dX A h := by
+  have hS : HasSubst (h - 1 : A⟦X⟧) := HasSubst.of_constantCoeff_zero' (by simp [hh])
+  have hd : d⁄dX A (logOf h) = (d⁄dX A (log A)).subst (h - 1) * d⁄dX A h := by
+    rw [logOf_eq, derivative_subst A hS, map_sub, Derivation.map_one_eq_zero, sub_zero]
+  rw [hd, mul_right_comm, deriv_log_subst_mul hh, one_mul]
+
+theorem logOf_mul [IsAddTorsionFree A] {f g : A⟦X⟧}
+    (hf : constantCoeff f = 1) (hg : constantCoeff g = 1) :
+    logOf (f * g) = logOf f + logOf g := by
+  have hfg : constantCoeff (f * g) = 1 := by rw [map_mul, hf, hg, one_mul]
+  have hfgU : IsUnit (f * g) := isUnit_iff_constantCoeff.2 (by rw [hfg]; exact isUnit_one)
+  have hcancel : ∀ {P Q : A⟦X⟧}, P * (f * g) = Q * (f * g) → P = Q := by
+    intro P Q h
+    obtain ⟨U, hU⟩ := hfgU
+    have h2 : P * (f * g) * ↑U⁻¹ = Q * (f * g) * ↑U⁻¹ := by rw [h]
+    rwa [← hU, mul_assoc, mul_assoc, U.mul_inv, mul_one, mul_one] at h2
+  apply derivative.ext
+  · apply hcancel
+    rw [map_add, add_mul, deriv_logOf_mul hfg]
+    have e1 : d⁄dX A (logOf f) * (f * g) = d⁄dX A f * g := by rw [← mul_assoc, deriv_logOf_mul hf]
+    have e2 : d⁄dX A (logOf g) * (f * g) = d⁄dX A g * f := by
+      rw [mul_comm f g, ← mul_assoc, deriv_logOf_mul hg]
+    rw [e1, e2, Derivation.leibniz]; simp only [smul_eq_mul]; ring
+  · rw [constantCoeff_logOf hfg, map_add, constantCoeff_logOf hf, constantCoeff_logOf hg, add_zero]
+
+@[simp] theorem logOf_one [IsAddTorsionFree A] : logOf (1 : A⟦X⟧) = 0 := by
+  have h := logOf_mul (A := A) (f := 1) (g := 1) (by simp) (by simp)
+  rw [mul_one] at h
+  have : logOf (1 : A⟦X⟧) + 0 = logOf (1 : A⟦X⟧) + logOf (1 : A⟦X⟧) := by rw [add_zero]; exact h
+  exact (add_left_cancel this).symm
+
+theorem logOf_pow [IsAddTorsionFree A] {f : A⟦X⟧} (hf : constantCoeff f = 1) (n : ℕ) :
+    logOf (f ^ n) = n • logOf f := by
+  induction n with
+  | zero => simp
+  | succ k ih =>
+    have hfk : constantCoeff (f ^ k) = 1 := by rw [map_pow, hf, one_pow]
+    rw [pow_succ, logOf_mul hfk hf, ih, succ_nsmul]
+
+theorem coeff_pow_eq_zero_of_lt {g : A⟦X⟧} (hg : constantCoeff g = 0) {d m : ℕ} (hmd : m < d) :
+    coeff m (g ^ d) = 0 :=
+  (X_pow_dvd_iff.1 (pow_dvd_pow_of_dvd (X_dvd_iff.2 hg) d)) m hmd
+
+theorem coeff_logTrunc_pow [IsAddTorsionFree A] (p N m : ℕ) (hm : m ≤ N) :
+    coeff m (∑ j ∈ Finset.range (N + 1),
+        coeff j (log A) • ((1 + X : A⟦X⟧) ^ p - 1) ^ j)
+      = p • coeff m (log A) := by
+  set g : A⟦X⟧ := (1 + X) ^ p - 1 with hgdef
+  have hgc : constantCoeff g = 0 := by
+    rw [hgdef, map_sub, map_pow, map_add, constantCoeff_X, constantCoeff_one, add_zero, one_pow,
+      sub_self]
+  have hS : HasSubst g := HasSubst.of_constantCoeff_zero' hgc
+  have hfin : (∑ᶠ d : ℕ, coeff d (log A) • coeff m (g ^ d))
+      = ∑ j ∈ Finset.range (N + 1), coeff j (log A) • coeff m (g ^ j) := by
+    apply finsum_eq_finset_sum_of_support_subset
+    intro d hd
+    simp only [Function.mem_support, ne_eq] at hd
+    rw [Finset.coe_range, Set.mem_Iio]
+    by_contra hge
+    push_neg at hge
+    exact hd (by rw [coeff_pow_eq_zero_of_lt hgc (by omega : m < d), smul_zero])
+  rw [map_sum]
+  simp only [map_smul]
+  rw [← hfin, ← coeff_subst' hS (log A) m,
+      show (log A).subst g = logOf ((1 + X : A⟦X⟧) ^ p) from (logOf_eq _).symm,
+      logOf_pow (by simp : constantCoeff (1 + X : A⟦X⟧) = 1) p, logOf_one_add_X, map_nsmul]
+
+theorem polyPL_coeff [IsAddTorsionFree A] (p N m : ℕ) (hm : m ≤ N) :
+    (∑ j ∈ Finset.range (N + 1),
+        Polynomial.C (coeff j (log A)) * ((1 + Polynomial.X) ^ p - 1) ^ j).coeff m
+      = p • coeff m (log A) := by
+  have hterm : ∀ j, Polynomial.coeToPowerSeries.ringHom
+        (Polynomial.C (coeff j (log A)) * ((1 + Polynomial.X) ^ p - 1) ^ j)
+      = coeff j (log A) • ((1 + X : A⟦X⟧) ^ p - 1) ^ j := by
+    intro j
+    simp only [map_mul, map_pow, map_sub, map_add, map_one,
+      Polynomial.coeToPowerSeries.ringHom_apply, Polynomial.coe_C, Polynomial.coe_X]
+    rw [← smul_eq_C_mul]
+  rw [← Polynomial.coeff_coe, ← Polynomial.coeToPowerSeries.ringHom_apply, map_sum,
+      Finset.sum_congr rfl (fun j _ => hterm j)]
+  exact coeff_logTrunc_pow p N m hm
+
+end PowerSeries
+
 /-! Connes–Kreimer / Foissy (planar, R1) coproduct as a genuine Mathlib `Coalgebra` instance.
     Combinatorial core (List.Perm) proven below verbatim from `Coassoc.lean`; the Mathlib bridge
     lifts it to equality of linear maps. LOCAL — not part of the published godsil tree. -/
@@ -947,9 +1060,1318 @@ noncomputable instance instCKHopf : HopfAlgebra k (H k) where
     rw [antipode_eq_antipode']
     exact rightAntipode'_eq k
 
+/-! ### Adams operators `Ψₙ = id^{⋆n}` and the antipode as `Ψ₋₁`.
+
+    The convolution ring `WithConv (H k →ₗ[k] H k)` (Mathlib `LinearMap.convRing`) turns the
+    identity into a ring element whose convolution powers are the Adams (Hopf-power) operators.
+    `Ψ₀ = u∘ε` (the convolution unit), `Ψ₁ = id`, the semigroup law `Ψₘ ⋆ Ψₙ = Ψₘ₊ₙ`, and the
+    identity is a convolution UNIT whose inverse is the antipode — i.e. `Ψ₋₁ = S`. This is the
+    first combinatorial-Hopf Adams-operator layer in any ITP (Aguiar–Lauve theory; the Eulerian
+    idempotent `e⁽¹⁾ = log_⋆ id` is the heavier next step, needing connected-graded nilpotence). -/
+
+/-- The `n`-th Adams operator `Ψₙ = id^{⋆n}`: the `n`-th convolution power of the identity in the
+    convolution ring `WithConv (H k →ₗ[k] H k)`. -/
+noncomputable def adams (n : ℕ) : H k →ₗ[k] H k :=
+  ((WithConv.toConv (LinearMap.id (R := k) (M := H k))) ^ n).ofConv
+
+theorem toConv_adams (n : ℕ) :
+    WithConv.toConv (adams k n)
+      = (WithConv.toConv (LinearMap.id (R := k) (M := H k))) ^ n :=
+  WithConv.toConv_ofConv _
+
+/-- `Ψ₀ = u∘ε` is the convolution unit. -/
+@[simp] theorem toConv_adams_zero : WithConv.toConv (adams k 0) = 1 := by
+  rw [toConv_adams, pow_zero]
+
+/-- `Ψ₁ = id`. -/
+@[simp] theorem adams_one : adams k 1 = LinearMap.id (R := k) (M := H k) := by
+  rw [adams, pow_one, WithConv.ofConv_toConv]
+
+/-- The convolution-power semigroup law `Ψₘ ⋆ Ψₙ = Ψₘ₊ₙ`. -/
+theorem toConv_adams_add (m n : ℕ) :
+    WithConv.toConv (adams k (m + n))
+      = WithConv.toConv (adams k m) * WithConv.toConv (adams k n) := by
+  rw [toConv_adams, toConv_adams, toConv_adams, pow_add]
+
+/-- `S ⋆ id = u∘ε`: the antipode is a left convolution inverse of `Ψ₁ = id`. -/
+theorem antipode_convMul_id :
+    WithConv.toConv (antipode k) * WithConv.toConv (LinearMap.id (R := k) (M := H k)) = 1 := by
+  apply WithConv.ext
+  rw [LinearMap.convMul_def]
+  exact leftAntipode_eq k
+
+/-- `id ⋆ S = u∘ε`: the antipode is also a right convolution inverse of `Ψ₁ = id`. -/
+theorem id_convMul_antipode :
+    WithConv.toConv (LinearMap.id (R := k) (M := H k)) * WithConv.toConv (antipode k) = 1 := by
+  rw [antipode_eq_antipode']
+  apply WithConv.ext
+  rw [LinearMap.convMul_def]
+  exact rightAntipode'_eq k
+
+/-- `Ψ₁ = id` is a convolution UNIT, with the antipode as its (two-sided) inverse. This is the
+    precise sense in which `Ψ₋₁ = S`. -/
+noncomputable def adamsUnit : (WithConv (H k →ₗ[k] H k))ˣ where
+  val := WithConv.toConv (LinearMap.id (R := k) (M := H k))
+  inv := WithConv.toConv (antipode k)
+  val_inv := id_convMul_antipode k
+  inv_val := antipode_convMul_id k
+
+/-- `Ψ₋₁ = S`: the inverse of the Adams unit `Ψ₁` is the antipode. -/
+theorem adamsUnit_inv_val : (adamsUnit k)⁻¹.val = WithConv.toConv (antipode k) := rfl
+
+/-! ### Part 2 — local nilpotency of `J = id − u∘ε` (the connected-graded engine for `log_⋆`).
+
+    `J` kills the empty forest and is the identity on nonempty ones. Its convolution powers
+    `J^{⋆k}` vanish on every basis forest of fewer than `k` nodes (`Jc_pow_ofConv_sf_eq_zero`):
+    each of the `k` convolution factors must absorb at least one node, so `k` nodes are needed.
+    Hence the series `log_⋆(id) = Σ_{k≥1} ((-1)^{k+1}/k)·J^{⋆k}` is finite in each degree — the
+    connected-graded local nilpotency on which the Aguiar–Lauve Eulerian spectrum rests. -/
+
+/-- `Δ` on a basis forest, packaged for `sf`. -/
+theorem Δ_sf (f : Forest) : Δ k (sf k f) = Δ₀ k f := by
+  show Finsupp.linearCombination k (Δ₀ k) (sf k f) = Δ₀ k f
+  rw [show sf k f = Finsupp.single f (1 : k) from rfl, Finsupp.linearCombination_single, one_smul]
+
+/-- `ε` on a basis forest: the counit of `sf f` is `εmon f`. -/
+theorem ε_sf (p : Forest) : ε k (sf k p) = εmon k p := by
+  have h := ε_single k p 1
+  rw [one_mul] at h
+  exact h
+
+/-- `μ ∘ (F ⊗ G)` on a pure cut-tensor `e2 (p,r)` is `F(p)·G(r)`. -/
+theorem mul_map_e2 (F G : H k →ₗ[k] H k) (pr : Forest × Forest) :
+    LinearMap.mul' k (H k) (TensorProduct.map F G (e2 k pr))
+      = F (sf k pr.1) * G (sf k pr.2) := by
+  obtain ⟨p, r⟩ := pr
+  rw [e2, TensorProduct.map_tmul, LinearMap.mul'_apply]
+  rfl
+
+/-- `comul` on a basis forest equals the combinatorial `Δ₀`. -/
+theorem comul_sf (f : Forest) :
+    (Coalgebra.comul (R := k) (A := H k)) (sf k f) = Δ₀ k f := Δ_sf k f
+
+/-- **Convolution-on-basis engine.** `(F ⋆ G)` on a basis forest is the sum over cuts:
+    `(F ⋆ G)(f) = Σ_{(p,r) ∈ coprodForest f} F(p)·G(r)`. Reusable for all of Part 2. -/
+theorem conv_ofConv_sf (F G : H k →ₗ[k] H k) (f : Forest) :
+    (WithConv.toConv F * WithConv.toConv G).ofConv (sf k f)
+      = ((coprodForest f).map (fun pr => F (sf k pr.1) * G (sf k pr.2))).sum := by
+  rw [LinearMap.convMul_def]
+  show LinearMap.mul' k (H k) (TensorProduct.map F G (Coalgebra.comul (R := k) (sf k f))) = _
+  rw [comul_sf, Δ₀,
+      show LinearMap.mul' k (H k) (TensorProduct.map F G (((coprodForest f).map (e2 k)).sum))
+        = (LinearMap.mul' k (H k) ∘ₗ TensorProduct.map F G) (((coprodForest f).map (e2 k)).sum)
+        from rfl,
+      linmap_list_sum]
+  apply congrArg List.sum
+  apply List.map_congr_left
+  intro pr _
+  rw [LinearMap.comp_apply]
+  exact mul_map_e2 k F G pr
+
+/-- The augmentation projector `J = id − u∘ε`, as an element of the convolution ring. -/
+noncomputable def Jc : WithConv (H k →ₗ[k] H k) := WithConv.toConv LinearMap.id - 1
+
+/-- The convolution unit `1 = u∘ε` on a basis forest: `ε(f)·1`. -/
+theorem convOne_ofConv_sf (p : Forest) :
+    (1 : WithConv (H k →ₗ[k] H k)).ofConv (sf k p) = εmon k p • (1 : H k) := by
+  rw [LinearMap.convOne_def]
+  show (Algebra.linearMap k (H k) ∘ₗ Coalgebra.counit (R := k)) (sf k p) = εmon k p • (1 : H k)
+  rw [LinearMap.comp_apply]
+  show Algebra.linearMap k (H k) (ε k (sf k p)) = εmon k p • (1 : H k)
+  rw [ε_sf, Algebra.linearMap_apply, Algebra.algebraMap_eq_smul_one]
+
+/-- `J = id − u∘ε` on a basis forest: kills the empty forest, identity otherwise. -/
+theorem Jc_ofConv_sf (p : Forest) :
+    (Jc k).ofConv (sf k p) = sf k p - εmon k p • (1 : H k) := by
+  rw [Jc, WithConv.ofConv_sub, LinearMap.sub_apply, WithConv.ofConv_toConv,
+      LinearMap.id_apply, convOne_ofConv_sf]
+
+/-- **Local nilpotency.** `J^{⋆n} = (id − u∘ε)^{⋆n}` vanishes on every basis forest with fewer
+    than `n` nodes. Proof: induction on `n` via the convolution engine and degree conservation;
+    in a nonzero cut the left leg carries ≥1 node, so the right leg has `< n−1` nodes and the
+    induction hypothesis kills it, while an empty left leg is killed by `J` directly. -/
+theorem Jc_pow_ofConv_sf_eq_zero :
+    ∀ (n : ℕ) (f : Forest), sizeF f < n → ((Jc k) ^ n).ofConv (sf k f) = 0 := by
+  intro n
+  induction n with
+  | zero => intro f hf; exact absurd hf (Nat.not_lt_zero _)
+  | succ m ih =>
+    intro f hf
+    have hrec : ((Jc k) ^ (m + 1)).ofConv (sf k f)
+        = ((coprodForest f).map (fun pr =>
+            (Jc k).ofConv (sf k pr.1) * ((Jc k) ^ m).ofConv (sf k pr.2))).sum := by
+      have hsplit : (Jc k) ^ (m + 1)
+          = WithConv.toConv ((Jc k).ofConv) * WithConv.toConv (((Jc k) ^ m).ofConv) := by
+        rw [WithConv.toConv_ofConv, WithConv.toConv_ofConv]
+        exact pow_succ' _ _
+      rw [hsplit, conv_ofConv_sf]
+    rw [hrec]
+    apply List.sum_eq_zero
+    intro x hx
+    rw [List.mem_map] at hx
+    obtain ⟨pr, hpr, rfl⟩ := hx
+    obtain ⟨p, r⟩ := pr
+    have hcons := size_consForest f (p, r) hpr
+    by_cases hp : p = []
+    · subst hp
+      rw [Jc_ofConv_sf, sf_nil, εmon_nil, one_smul, sub_self, zero_mul]
+    · have hpos : 0 < sizeF p := sizeF_pos hp
+      have hr : sizeF r < m := by simp only at hcons ⊢; omega
+      rw [ih r hr, mul_zero]
+
+/-! ### The Adams eigenvalue on primitives: `Ψₙ(x) = n·x` for primitive `x`.
+
+    The first piece of the Aguiar–Lauve spectrum, valid on ANY connected graded bialgebra (no
+    commutativity needed): the primitives are the eigenspace of every Adams operator `Ψₙ` with
+    eigenvalue `n`. Proof is at the element level (not the basis): on a primitive `x`, the recursion
+    `Ψₙ₊₁ = id ⋆ Ψₙ` and `Δx = x⊗1 + 1⊗x` give `Ψₙ₊₁(x) = x + Ψₙ(x)`, and `Ψₙ` fixes the unit. -/
+
+/-- A primitive element: `Δx = x⊗1 + 1⊗x`. -/
+def IsPrimitive (x : H k) : Prop := Δ k x = x ⊗ₜ[k] (1 : H k) + (1 : H k) ⊗ₜ[k] x
+
+/-- Convolution at the element level: `(F ⋆ G)(x) = μ((F⊗G)(Δx))`. -/
+theorem conv_apply (F G : H k →ₗ[k] H k) (x : H k) :
+    (WithConv.toConv F * WithConv.toConv G).ofConv x
+      = LinearMap.mul' k (H k) (TensorProduct.map F G (Δ k x)) := by
+  rw [LinearMap.convMul_def]; rfl
+
+/-- `Δ(1) = 1⊗1` (the unit is grouplike), in pure-tensor form. -/
+theorem Δ_one_tmul : Δ k (1 : H k) = (1 : H k) ⊗ₜ[k] (1 : H k) := by
+  rw [Δ_one, Algebra.TensorProduct.one_def]
+
+/-- `Ψₙ₊₁ = id ⋆ Ψₙ` evaluated: `Ψₙ₊₁(x) = μ((id⊗Ψₙ)(Δx))`. -/
+theorem adams_succ_apply (n : ℕ) (x : H k) :
+    adams k (n + 1) x
+      = LinearMap.mul' k (H k) (TensorProduct.map LinearMap.id (adams k n) (Δ k x)) := by
+  show (((WithConv.toConv (LinearMap.id (R := k) (M := H k))) ^ (n + 1)).ofConv) x = _
+  rw [pow_succ',
+      show (WithConv.toConv (LinearMap.id (R := k) (M := H k))) ^ n
+        = WithConv.toConv (adams k n) from rfl]
+  exact conv_apply k LinearMap.id (adams k n) x
+
+/-- Every Adams operator fixes the unit: `Ψₙ(1) = 1`. -/
+theorem adams_unit (n : ℕ) : adams k n (1 : H k) = 1 := by
+  induction n with
+  | zero =>
+    show ((WithConv.toConv (LinearMap.id (R := k) (M := H k))) ^ 0).ofConv (1 : H k) = 1
+    rw [pow_zero]
+    have h := convOne_ofConv_sf k []
+    rw [sf_nil, εmon_nil, one_smul] at h
+    exact h
+  | succ m ih =>
+    rw [adams_succ_apply, Δ_one_tmul, TensorProduct.map_tmul, LinearMap.id_apply, ih,
+        LinearMap.mul'_apply, one_mul]
+
+/-- **Adams eigenvalue on primitives**: for primitive `x`, `Ψₙ₊₁(x) = (n+1)·x`. The primitives are
+    the eigenspace of `Ψₙ` with eigenvalue `n` — and `S = Ψ₋₁` acts as `−1`, recovering `S(x) = −x`. -/
+theorem adams_primitive (n : ℕ) {x : H k} (hx : IsPrimitive k x) :
+    adams k (n + 1) x = (n + 1) • x := by
+  induction n with
+  | zero => simp [adams_one]
+  | succ m ih =>
+    rw [adams_succ_apply, hx, map_add, TensorProduct.map_tmul, TensorProduct.map_tmul,
+        LinearMap.id_apply, LinearMap.id_apply, adams_unit, map_add, LinearMap.mul'_apply,
+        LinearMap.mul'_apply, mul_one, one_mul, ih]
+    conv_rhs => rw [succ_nsmul]
+    exact add_comm _ _
+
+/-! ### The first Eulerian idempotent `e⁽¹⁾ = log_⋆(id)` as a linear map.
+
+    Over a `ℚ`-algebra the series `log_⋆(id) = Σ_{k≥1} ((-1)^{k+1}/k)·J^{⋆k}` is, by the local
+    nilpotency above, finite on each basis forest (only `k ≤ |f|` contribute). We define `e⁽¹⁾`
+    by that finite per-degree sum, mirroring how `Δ` and the antipode are defined on the basis.
+    `e⁽¹⁾` kills the unit and fixes primitives (eigenvalue `1`) — the connected-graded projector
+    onto primitives that begins the Aguiar–Lauve spectral decomposition. -/
+
+variable [Algebra ℚ k]
+
+/-- Coefficient `(-1)^{j+1}/j` of the convolution-log series, pushed into `k`. `j = 0 ↦ 0`. -/
+noncomputable def eulerCoef (j : ℕ) : k := algebraMap ℚ k ((-1) ^ (j + 1) / (j : ℚ))
+
+@[simp] theorem eulerCoef_zero : eulerCoef k 0 = 0 := by
+  simp [eulerCoef]
+
+@[simp] theorem eulerCoef_one : eulerCoef k 1 = 1 := by
+  simp [eulerCoef]
+
+/-- `e⁽¹⁾` on a basis forest: the finite log series `Σ_{j=0}^{|f|} ((-1)^{j+1}/j)·J^{⋆j}(f)`
+    (the `j=0` term is `0`; terms with `j > |f|` are absent — and would vanish anyway). -/
+noncomputable def eulerian1F (f : Forest) : H k :=
+  ((List.range (sizeF f + 1)).map
+    (fun j => eulerCoef k j • ((Jc k ^ j).ofConv (sf k f)))).sum
+
+/-- The first Eulerian idempotent `e⁽¹⁾ : H → H`, linear extension of `eulerian1F`. -/
+noncomputable def eulerian1 : H k →ₗ[k] H k := Finsupp.linearCombination k (eulerian1F k)
+
+theorem eulerian1_sf (f : Forest) : eulerian1 k (sf k f) = eulerian1F k f := by
+  show Finsupp.linearCombination k (eulerian1F k) (sf k f) = eulerian1F k f
+  rw [show sf k f = Finsupp.single f (1 : k) from rfl, Finsupp.linearCombination_single, one_smul]
+
+/-- `e⁽¹⁾` kills the unit: there are no positive-degree terms on the empty forest. -/
+@[simp] theorem eulerian1_one : eulerian1 k (1 : H k) = 0 := by
+  rw [show (1 : H k) = sf k [] from (sf_nil k).symm, eulerian1_sf, eulerian1F,
+      show sizeF ([] : Forest) = 0 from rfl]
+  simp [List.range_succ, List.range_zero, eulerCoef_zero]
+
+/-- `e⁽¹⁾` fixes the generating primitive `•` (eigenvalue `1`): only the `j=1` term survives,
+    with coefficient `1`, and `J(•) = •`. -/
+theorem eulerian1_dot : eulerian1 k (sf k [RTree.node []]) = sf k [RTree.node []] := by
+  rw [eulerian1_sf, eulerian1F, show sizeF [RTree.node []] = 1 from rfl]
+  simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil,
+    List.map_append, List.sum_append, List.sum_cons, List.sum_nil, add_zero, zero_add,
+    eulerCoef_zero, eulerCoef_one, zero_smul, one_smul]
+  rw [pow_one, Jc_ofConv_sf, εmon_cons, zero_smul, sub_zero]
+
+/-- **Idempotency on the primitive `•`**: `e⁽¹⁾(e⁽¹⁾ •) = e⁽¹⁾ •`. Immediate from `eulerian1_dot`
+    (since `e⁽¹⁾` fixes `•`); likewise `e⁽¹⁾` is idempotent on anything it fixes or kills.
+
+    NOTE (honest scope): the GENERAL projector identity `e⁽¹⁾∘e⁽¹⁾ = e⁽¹⁾` is **false** on this
+    *planar* (Foissy) Hopf algebra — it is neither commutative nor cocommutative, and the Eulerian
+    idempotents are orthogonal idempotents only in the (co)commutative case (Patras, Loday). Explicit
+    counterexample (verified numerically in `ConnesKreimerEval.lean`): on the cherry, `e⁽¹⁾∘e⁽¹⁾`
+    and `e⁽¹⁾` differ in the `•·ℓ₂` vs `ℓ₂·•` terms — exactly the planar non-commutativity. Genuine
+    idempotency (the Hodge/Eulerian decomposition) lives on the commutative quotient (`A2` in the
+    seam), not here. -/
+theorem eulerian1_idem_dot :
+    eulerian1 k (eulerian1 k (sf k [RTree.node []])) = eulerian1 k (sf k [RTree.node []]) := by
+  simp only [eulerian1_dot]
+
+/-! ### `e⁽¹⁾` fixes every primitive (Phase 1: the element-level primitive facts).
+    For primitive `x`: `ε(x)=0`, `J(x)=x`, and `J^{⋆k}(x)=0` for `k ≥ 2` (each higher factor must
+    absorb the unit, which `J` kills). These feed the operator identity in Phase 2. -/
+
+/-- A primitive element has zero counit (forced by the counit axiom `(ε⊗id)∘Δ = 1⊗·`). -/
+theorem IsPrimitive.counit_zero {x : H k} (hx : IsPrimitive k x) : ε k x = 0 := by
+  have hc : LinearMap.rTensor (H k) (ε k) (Δ k x) = (1 : k) ⊗ₜ[k] x :=
+    Coalgebra.rTensor_counit_comul (R := k) (A := H k) x
+  rw [hx, map_add, LinearMap.rTensor_tmul, LinearMap.rTensor_tmul,
+      show ε k (1 : H k) = 1 by rw [← sf_nil, ε_sf, εmon_nil]] at hc
+  have ha : (ε k x) ⊗ₜ[k] (1 : H k) = 0 := by
+    have h2 : (ε k x) ⊗ₜ[k] (1 : H k) + (1 : k) ⊗ₜ[k] x = 0 + (1 : k) ⊗ₜ[k] x := by
+      rw [zero_add]; exact hc
+    exact add_right_cancel h2
+  have h1 : ε k x • (1 : H k) = 0 := by
+    have := congrArg (TensorProduct.lid k (H k)) ha; simpa using this
+  have h2 := congrArg (ε k) h1
+  rwa [map_smul, map_zero, show ε k (1 : H k) = 1 by rw [← sf_nil, ε_sf, εmon_nil],
+       smul_eq_mul, mul_one] at h2
+
+/-- `J = id − u∘ε` at the element level: `J(x) = x − ε(x)·1`. -/
+theorem Jc_ofConv_apply (x : H k) : (Jc k).ofConv x = x - ε k x • (1 : H k) := by
+  rw [Jc, WithConv.ofConv_sub, LinearMap.sub_apply, WithConv.ofConv_toConv, LinearMap.id_apply]
+  congr 1
+  rw [LinearMap.convOne_def]
+  show Algebra.linearMap k (H k) (ε k x) = ε k x • (1 : H k)
+  rw [Algebra.linearMap_apply, Algebra.algebraMap_eq_smul_one]
+
+/-- `J` kills the unit. -/
+theorem Jc_ofConv_one : (Jc k).ofConv (1 : H k) = 0 := by
+  rw [Jc_ofConv_apply, show ε k (1 : H k) = 1 by rw [← sf_nil, ε_sf, εmon_nil], one_smul, sub_self]
+
+/-- `J^{⋆(j+1)}` kills the unit (the first factor `J(1)=0`). -/
+theorem Jc_pow_succ_ofConv_one (j : ℕ) : ((Jc k) ^ (j + 1)).ofConv (1 : H k) = 0 := by
+  have hsplit : (Jc k) ^ (j + 1)
+      = WithConv.toConv ((Jc k).ofConv) * WithConv.toConv (((Jc k) ^ j).ofConv) := by
+    rw [WithConv.toConv_ofConv, WithConv.toConv_ofConv]; exact pow_succ' _ _
+  rw [hsplit, conv_apply, Δ_one_tmul, TensorProduct.map_tmul, LinearMap.mul'_apply,
+      Jc_ofConv_one, zero_mul]
+
+/-- `J` fixes a primitive: `J(x) = x`. -/
+theorem Jc_ofConv_primitive {x : H k} (hx : IsPrimitive k x) : (Jc k).ofConv x = x := by
+  rw [Jc_ofConv_apply, hx.counit_zero, zero_smul, sub_zero]
+
+/-- `J^{⋆(k+2)}` kills a primitive: each of the two top factors absorbs the unit (`J(1)=0`). -/
+theorem Jc_pow_ofConv_primitive {x : H k} (hx : IsPrimitive k x) (j : ℕ) :
+    ((Jc k) ^ (j + 2)).ofConv x = 0 := by
+  have hsplit : (Jc k) ^ (j + 2)
+      = WithConv.toConv ((Jc k).ofConv) * WithConv.toConv (((Jc k) ^ (j + 1)).ofConv) := by
+    rw [WithConv.toConv_ofConv, WithConv.toConv_ofConv]; exact pow_succ' _ _
+  rw [hsplit, conv_apply, hx, map_add, TensorProduct.map_tmul, TensorProduct.map_tmul, map_add,
+      LinearMap.mul'_apply, LinearMap.mul'_apply, Jc_pow_succ_ofConv_one, Jc_ofConv_one,
+      mul_zero, zero_mul, add_zero]
+
+/-! ### `e⁽¹⁾` fixes every primitive (Phase 2: assembling the operator identity).
+    `e⁽¹⁾` agrees on degree-`≤N` elements with the finite truncation `Σ_{j≤N} c_j J^{⋆j}` (extra
+    terms vanish by nilpotency); on a primitive only the `j=1` term survives, giving `e⁽¹⁾(x)=x`. -/
+
+/-- Bridge: a `List.range` map-sum equals the corresponding `Finset.range` sum. -/
+theorem list_range_sum_eq {M : Type*} [AddCommMonoid M] (m : ℕ) (g : ℕ → M) :
+    ((List.range m).map g).sum = ∑ j ∈ Finset.range m, g j := by
+  induction m with
+  | zero => simp
+  | succ n ih => rw [List.range_succ, List.map_append, List.sum_append, ih, Finset.sum_range_succ]; simp
+
+/-- The degree-`N` truncation of `log_⋆(id)`, as a linear map. -/
+noncomputable def logTrunc (N : ℕ) : H k →ₗ[k] H k :=
+  ∑ j ∈ Finset.range (N + 1), eulerCoef k j • ((Jc k ^ j).ofConv)
+
+theorem logTrunc_apply (N : ℕ) (y : H k) :
+    logTrunc k N y = ∑ j ∈ Finset.range (N + 1), eulerCoef k j • ((Jc k ^ j).ofConv y) := by
+  simp [logTrunc, LinearMap.sum_apply, LinearMap.smul_apply]
+
+/-- On a basis forest of degree `≤ N`, `e⁽¹⁾` equals the degree-`N` truncation (nilpotency kills
+    the surplus terms). -/
+theorem eulerian1F_eq_logTrunc (f : Forest) (N : ℕ) (h : sizeF f ≤ N) :
+    eulerian1F k f = logTrunc k N (sf k f) := by
+  rw [eulerian1F, list_range_sum_eq, logTrunc_apply]
+  refine Finset.sum_subset (fun j hj => ?_) (fun j _ hjnot => ?_)
+  · rw [Finset.mem_range] at hj ⊢; omega
+  · rw [Finset.mem_range, not_lt] at hjnot
+    rw [Jc_pow_ofConv_sf_eq_zero k j f (by omega), smul_zero]
+
+/-- A linear endomorphism of `H` is the basis-sum of its values on the singletons (proved by
+    `exact`, sidestepping the `MonoidAlgebra`/`Finsupp` syntactic wall in `rw`). -/
+theorem lmap_eq_sum (g : H k →ₗ[k] H k) (y : H k) :
+    g y = y.sum (fun a b => g (Finsupp.single a b)) := by
+  conv_lhs => rw [← Finsupp.sum_single y]
+  exact map_finsuppSum g y Finsupp.single
+
+/-- `e⁽¹⁾` agrees with the truncation `logTrunc N` on any element supported in degrees `≤ N`. -/
+theorem eulerian1_eq_logTrunc (x : H k) (N : ℕ) (hN : ∀ f ∈ x.support, sizeF f ≤ N) :
+    eulerian1 k x = logTrunc k N x := by
+  rw [lmap_eq_sum k (eulerian1 k) x, lmap_eq_sum k (logTrunc k N) x]
+  refine Finsupp.sum_congr (fun a ha => ?_)
+  have hsf : (Finsupp.single a (x a) : H k) = (x a) • sf k a := by
+    show (Finsupp.single a (x a) : H k) = (x a) • Finsupp.single a (1 : k)
+    rw [Finsupp.smul_single, smul_eq_mul, mul_one]
+  rw [hsf, map_smul, map_smul, eulerian1_sf, eulerian1F_eq_logTrunc k a N (hN a ha)]
+
+/-- **`e⁽¹⁾` fixes every primitive**: `e⁽¹⁾(x) = x` for primitive `x`. Only the `j=1` term of the
+    log series survives (`J(x)=x`; `j=0` has coefficient `0`; `j≥2` vanish), so `e⁽¹⁾(x)=x`. The
+    primitives are exactly the eigenvalue-`1` eigenspace of `e⁽¹⁾`. -/
+theorem eulerian1_primitive {x : H k} (hx : IsPrimitive k x) : eulerian1 k x = x := by
+  set N := x.support.sup sizeF + 1 with hNdef
+  have hbound : ∀ f ∈ x.support, sizeF f ≤ N := by
+    intro f hf
+    exact le_trans (Finset.le_sup (f := sizeF) hf) (by rw [hNdef]; exact Nat.le_succ _)
+  rw [eulerian1_eq_logTrunc k x N hbound, logTrunc_apply]
+  have key : ∑ j ∈ Finset.range (N + 1), eulerCoef k j • ((Jc k ^ j).ofConv x)
+      = eulerCoef k 1 • ((Jc k ^ 1).ofConv x) := by
+    refine Finset.sum_eq_single 1 (fun j _ hj1 => ?_) (fun h1 => ?_)
+    · rcases j with _ | _ | j
+      · rw [eulerCoef_zero, zero_smul]
+      · exact absurd rfl hj1
+      · rw [Jc_pow_ofConv_primitive k hx j, smul_zero]
+    · rw [Finset.mem_range, not_lt] at h1; omega
+  rw [key, eulerCoef_one, one_smul, pow_one, Jc_ofConv_primitive k hx]
+
+/-! ### A2 — the commutative quotient `H_ab = H / ⟨ab − ba⟩` (Foissy's planar → commutative map).
+
+    Abelianizing the (forest) product turns the planar Hopf algebra into a commutative one. This is
+    the algebra step (S1): the quotient ring `RingQuot` by the commutator relation, shown commutative.
+    The coproduct, counit and antipode descend in the following stones, giving the classical
+    (commutative) Connes–Kreimer / Butcher Hopf algebra, where the Eulerian idempotents become
+    genuine orthogonal idempotents. -/
+
+/-- The commutator relation `x·y ∼ y·x` on `H`. -/
+inductive commRel : H k → H k → Prop
+  | mul (x y : H k) : commRel (x * y) (y * x)
+
+/-- The commutative quotient `H_ab = H / ⟨ab − ba⟩`. -/
+abbrev Hab : Type _ := RingQuot (commRel k)
+
+/-- The quotient algebra map `π : H → H_ab`. -/
+noncomputable def π : H k →ₐ[k] Hab k := RingQuot.mkAlgHom k (commRel k)
+
+/-- `H_ab` is commutative: the relation forces `π(x)·π(y) = π(y)·x`. -/
+noncomputable instance : CommRing (Hab k) where
+  __ := (inferInstance : Ring (RingQuot (commRel k)))
+  mul_comm a b := by
+    obtain ⟨x, rfl⟩ := RingQuot.mkAlgHom_surjective k (commRel k) a
+    obtain ⟨y, rfl⟩ := RingQuot.mkAlgHom_surjective k (commRel k) b
+    rw [← map_mul, ← map_mul]
+    exact RingQuot.mkAlgHom_rel k (commRel.mul x y)
+
+theorem π_surjective : Function.Surjective (π k) := RingQuot.mkAlgHom_surjective k (commRel k)
+
+theorem π_mul_comm (x y : H k) : π k (x * y) = π k (y * x) :=
+  RingQuot.mkAlgHom_rel k (commRel.mul x y)
+
+/-! #### S2 — the coproduct descends to `Δ̄ : H_ab → H_ab ⊗ H_ab`. -/
+
+/-- `Δ` as an algebra homomorphism (the bialgebra coproduct), from `Δ_one` and `Δ_mul`. -/
+noncomputable def ΔAlg : H k →ₐ[k] H k ⊗[k] H k :=
+  AlgHom.ofLinearMap (Δ k) (Δ_one k) (Δ_mul k)
+
+/-- `(π⊗π)∘Δ` respects the commutator relation, since `H_ab ⊗ H_ab` is commutative. -/
+theorem ΔAlg_resp_commRel ⦃a b : H k⦄ (h : commRel k a b) :
+    (Algebra.TensorProduct.map (π k) (π k)).comp (ΔAlg k) a
+      = (Algebra.TensorProduct.map (π k) (π k)).comp (ΔAlg k) b := by
+  obtain ⟨x, y⟩ := h
+  rw [map_mul, map_mul, mul_comm]
+
+/-- The descended coproduct `Δ̄ : H_ab → H_ab ⊗ H_ab`. -/
+noncomputable def Δab : Hab k →ₐ[k] Hab k ⊗[k] Hab k :=
+  RingQuot.liftAlgHom k
+    ⟨(Algebra.TensorProduct.map (π k) (π k)).comp (ΔAlg k), ΔAlg_resp_commRel k⟩
+
+/-- The descent square commutes: `Δ̄ ∘ π = (π⊗π) ∘ Δ`. -/
+theorem Δab_π (x : H k) :
+    Δab k (π k x) = Algebra.TensorProduct.map (π k) (π k) (ΔAlg k x) :=
+  RingQuot.liftAlgHom_mkAlgHom_apply k _ (ΔAlg_resp_commRel k) x
+
+/-! #### S3 — the counit descends to `ε̄ : H_ab → k`. -/
+
+/-- `ε` respects the commutator relation (`k` is commutative). -/
+theorem εalg_resp_commRel ⦃a b : H k⦄ (h : commRel k a b) : εalg k a = εalg k b := by
+  obtain ⟨x, y⟩ := h
+  rw [map_mul, map_mul, mul_comm]
+
+/-- The descended counit `ε̄ : H_ab → k`. -/
+noncomputable def εab : Hab k →ₐ[k] k :=
+  RingQuot.liftAlgHom k ⟨εalg k, εalg_resp_commRel k⟩
+
+theorem εab_π (x : H k) : εab k (π k x) = εalg k x :=
+  RingQuot.liftAlgHom_mkAlgHom_apply k _ (εalg_resp_commRel k) x
+
+/-! #### S4 — `H_ab` is a coalgebra (coassoc + counit laws descend through `π`). -/
+
+/-- Extensionality on `H_ab`: a linear map out of `H_ab` is determined by its values on `π`. -/
+theorem Hab_lhom_ext {M : Type*} [AddCommMonoid M] [Module k M] {g₁ g₂ : Hab k →ₗ[k] M}
+    (h : ∀ x : H k, g₁ (π k x) = g₂ (π k x)) : g₁ = g₂ := by
+  ext u
+  obtain ⟨x, rfl⟩ := π_surjective k u
+  exact h x
+
+/-- `ε` (right) counit naturality: `(ε̄⊗id)∘(π⊗π) = ε⊗π`. -/
+theorem εab_rTensor_natural :
+    (LinearMap.rTensor (Hab k) (εab k).toLinearMap) ∘ₗ
+        (Algebra.TensorProduct.map (π k) (π k)).toLinearMap
+      = TensorProduct.map (ε k) (π k).toLinearMap := by
+  apply TensorProduct.ext'
+  intro a b
+  rw [LinearMap.comp_apply, AlgHom.toLinearMap_apply, Algebra.TensorProduct.map_tmul, LinearMap.rTensor_tmul,
+      TensorProduct.map_tmul]
+  show εab k (π k a) ⊗ₜ[k] π k b = ε k a ⊗ₜ[k] π k b
+  rw [εab_π]; rfl
+
+/-- `ε` (left) counit naturality: `(id⊗ε̄)∘(π⊗π) = π⊗ε`. -/
+theorem εab_lTensor_natural :
+    (LinearMap.lTensor (Hab k) (εab k).toLinearMap) ∘ₗ
+        (Algebra.TensorProduct.map (π k) (π k)).toLinearMap
+      = TensorProduct.map (π k).toLinearMap (ε k) := by
+  apply TensorProduct.ext'
+  intro a b
+  rw [LinearMap.comp_apply, AlgHom.toLinearMap_apply, Algebra.TensorProduct.map_tmul, LinearMap.lTensor_tmul,
+      TensorProduct.map_tmul]
+  show π k a ⊗ₜ[k] εab k (π k b) = π k a ⊗ₜ[k] ε k b
+  rw [εab_π]; rfl
+
+/-- Left counitality on `H_ab`: `(ε̄ ⊗ id) ∘ Δ̄ = 1 ⊗ ·`. -/
+theorem rTensor_εab_comp_Δab :
+    (LinearMap.rTensor (Hab k) (εab k).toLinearMap) ∘ₗ (Δab k).toLinearMap
+      = TensorProduct.mk k k (Hab k) 1 := by
+  have hsplit : TensorProduct.map (ε k) (π k).toLinearMap
+      = LinearMap.lTensor k (π k).toLinearMap ∘ₗ LinearMap.rTensor (H k) (ε k) := by
+    apply TensorProduct.ext'; intro a b
+    simp [LinearMap.rTensor_tmul, LinearMap.lTensor_tmul]
+  apply Hab_lhom_ext
+  intro x
+  rw [LinearMap.comp_apply, AlgHom.toLinearMap_apply, Δab_π, ← AlgHom.toLinearMap_apply, ← LinearMap.comp_apply,
+      εab_rTensor_natural]
+  show TensorProduct.map (ε k) (π k).toLinearMap (Δ k x) = (1 : k) ⊗ₜ[k] π k x
+  rw [hsplit, LinearMap.comp_apply,
+      show LinearMap.rTensor (H k) (ε k) (Δ k x) = (1 : k) ⊗ₜ[k] x from
+        Coalgebra.rTensor_counit_comul (R := k) (A := H k) x,
+      LinearMap.lTensor_tmul]
+  rfl
+
+/-- Right counitality on `H_ab`: `(id ⊗ ε̄) ∘ Δ̄ = · ⊗ 1`. -/
+theorem lTensor_εab_comp_Δab :
+    (LinearMap.lTensor (Hab k) (εab k).toLinearMap) ∘ₗ (Δab k).toLinearMap
+      = (TensorProduct.mk k (Hab k) k).flip 1 := by
+  have hsplit : TensorProduct.map (π k).toLinearMap (ε k)
+      = LinearMap.rTensor k (π k).toLinearMap ∘ₗ LinearMap.lTensor (H k) (ε k) := by
+    apply TensorProduct.ext'; intro a b
+    simp [LinearMap.rTensor_tmul, LinearMap.lTensor_tmul]
+  apply Hab_lhom_ext
+  intro x
+  rw [LinearMap.comp_apply, AlgHom.toLinearMap_apply, Δab_π, ← AlgHom.toLinearMap_apply, ← LinearMap.comp_apply,
+      εab_lTensor_natural]
+  show TensorProduct.map (π k).toLinearMap (ε k) (Δ k x) = π k x ⊗ₜ[k] (1 : k)
+  rw [hsplit, LinearMap.comp_apply,
+      show LinearMap.lTensor (H k) (ε k) (Δ k x) = x ⊗ₜ[k] (1 : k) from
+        Coalgebra.lTensor_counit_comul (R := k) (A := H k) x,
+      LinearMap.rTensor_tmul]
+  rfl
+
+/-- `Δ̄ ∘ π = (π⊗π) ∘ Δ` in purely linear (TensorProduct.map) form. -/
+theorem Δab_π' (x : H k) :
+    Δab k (π k x)
+      = TensorProduct.map (π k).toLinearMap (π k).toLinearMap (Δ k x) := by
+  have h : (Algebra.TensorProduct.map (π k) (π k)).toLinearMap
+      = TensorProduct.map (π k).toLinearMap (π k).toLinearMap := by
+    apply TensorProduct.ext'; intro a b
+    simp only [AlgHom.toLinearMap_apply, Algebra.TensorProduct.map_tmul, TensorProduct.map_tmul]
+  rw [Δab_π, ← AlgHom.toLinearMap_apply, h]
+  rfl
+
+/-- `Δ̄ ∘ π` in `.toLinearMap` form (for use inside compositions). -/
+theorem Δab_tl_π (x : H k) :
+    (Δab k).toLinearMap (π k x)
+      = TensorProduct.map (π k).toLinearMap (π k).toLinearMap (Δ k x) := by
+  rw [AlgHom.toLinearMap_apply, Δab_π']
+
+/-- Coproduct (right) naturality for the descent: `(Δ̄⊗id)∘(π⊗π) = ((π⊗π)⊗π)∘(Δ⊗id)`. -/
+theorem Δab_rTensor_natural :
+    (LinearMap.rTensor (Hab k) (Δab k).toLinearMap)
+        ∘ₗ TensorProduct.map (π k).toLinearMap (π k).toLinearMap
+      = TensorProduct.map (TensorProduct.map (π k).toLinearMap (π k).toLinearMap) (π k).toLinearMap
+          ∘ₗ LinearMap.rTensor (H k) (Δ k) := by
+  apply TensorProduct.ext'
+  intro a b
+  simp only [LinearMap.comp_apply, TensorProduct.map_tmul, LinearMap.rTensor_tmul,
+    AlgHom.toLinearMap_apply, Δab_π']
+
+/-- Coproduct (left) naturality for the descent: `(id⊗Δ̄)∘(π⊗π) = (π⊗(π⊗π))∘(id⊗Δ)`. -/
+theorem Δab_lTensor_natural :
+    (LinearMap.lTensor (Hab k) (Δab k).toLinearMap)
+        ∘ₗ TensorProduct.map (π k).toLinearMap (π k).toLinearMap
+      = TensorProduct.map (π k).toLinearMap (TensorProduct.map (π k).toLinearMap (π k).toLinearMap)
+          ∘ₗ LinearMap.lTensor (H k) (Δ k) := by
+  apply TensorProduct.ext'
+  intro a b
+  simp only [LinearMap.comp_apply, TensorProduct.map_tmul, LinearMap.lTensor_tmul,
+    AlgHom.toLinearMap_apply, Δab_π']
+
+/-- Coassociativity on `H_ab`, descended from the planar coassociativity via `π`. -/
+theorem coassoc_Hab :
+    (TensorProduct.assoc k (Hab k) (Hab k) (Hab k)).toLinearMap
+        ∘ₗ (LinearMap.rTensor (Hab k) (Δab k).toLinearMap) ∘ₗ (Δab k).toLinearMap
+      = (LinearMap.lTensor (Hab k) (Δab k).toLinearMap) ∘ₗ (Δab k).toLinearMap := by
+  apply Hab_lhom_ext
+  intro x
+  have CP : (TensorProduct.assoc k (H k) (H k) (H k))
+        (LinearMap.rTensor (H k) (Δ k) (Δ k x)) = LinearMap.lTensor (H k) (Δ k) (Δ k x) :=
+    LinearMap.congr_fun (Coalgebra.coassoc (R := k) (A := H k)) x
+  have hR := LinearMap.congr_fun (Δab_rTensor_natural k) (Δ k x)
+  have hL := LinearMap.congr_fun (Δab_lTensor_natural k) (Δ k x)
+  have hAssoc := LinearMap.congr_fun
+    (TensorProduct.map_map_comp_assoc_eq (π k).toLinearMap (π k).toLinearMap (π k).toLinearMap)
+    (LinearMap.rTensor (H k) (Δ k) (Δ k x))
+  simp only [LinearMap.comp_apply] at hR hL hAssoc ⊢
+  rw [Δab_tl_π, hR, hL, ← hAssoc]
+  exact congrArg _ CP
+
+/-- `H_ab` is a coalgebra (the commutative Connes–Kreimer coalgebra). -/
+noncomputable instance : CoalgebraStruct k (Hab k) where
+  comul := (Δab k).toLinearMap
+  counit := (εab k).toLinearMap
+
+noncomputable instance instHabCoalg : Coalgebra k (Hab k) where
+  coassoc := coassoc_Hab k
+  rTensor_counit_comp_comul := rTensor_εab_comp_Δab k
+  lTensor_counit_comp_comul := lTensor_εab_comp_Δab k
+
+/-! ### S5 — `H_ab` is a Bialgebra.
+    `Δab`, `εab` are algebra homs by construction, so the four `Bialgebra.mk'`
+    compatibilities are just `map_one`/`map_mul` (cf. planar `instCKBialg`, which
+    needed a separate `Δ_mul` because there `Δ` was not yet packaged as an AlgHom). -/
+noncomputable instance instHabBialg : Bialgebra k (Hab k) :=
+  Bialgebra.mk' k (Hab k)
+    (map_one (εab k))
+    (fun {a b} => map_mul (εab k) a b)
+    (map_one (Δab k))
+    (fun {a b} => map_mul (Δab k) a b)
+
+/-! #### S6 — the antipode descends to `S̄ : H_ab → H_ab`, giving `HopfAlgebra k (H_ab)`.
+
+`S = antipode k` is an algebra ANTI-homomorphism (`HopfAlgebra.antipode_mul`); composing with
+`π` into the COMMUTATIVE quotient `H_ab` turns it into a genuine algebra hom, so it lifts through
+`RingQuot`. The two antipode axioms then descend through `π` exactly like coassociativity in S4. -/
+
+/-- `π ∘ S : H → H_ab` as an algebra hom: on the commutative quotient the antipode
+    anti-homomorphism becomes a homomorphism (`π(S(ab)) = π(Sb·Sa) = π(Sa)·π(Sb)`). -/
+noncomputable def SalgHom : H k →ₐ[k] Hab k :=
+  AlgHom.ofLinearMap ((π k).toLinearMap ∘ₗ antipode k)
+    (by
+      have h1 : antipode k (1 : H k) = 1 := HopfAlgebra.antipode_one (R := k) (A := H k)
+      simp only [LinearMap.comp_apply, AlgHom.toLinearMap_apply, h1, map_one])
+    (by
+      intro a b
+      have hmul : antipode k (a * b) = antipode k b * antipode k a :=
+        HopfAlgebra.antipode_mul (R := k) a b
+      simp only [LinearMap.comp_apply, AlgHom.toLinearMap_apply]
+      rw [hmul, map_mul]
+      exact mul_comm _ _)
+
+/-- `π ∘ S` respects the commutator relation (`H_ab` is commutative). -/
+theorem SalgHom_resp_commRel ⦃a b : H k⦄ (h : commRel k a b) : SalgHom k a = SalgHom k b := by
+  obtain ⟨x, y⟩ := h
+  rw [map_mul, map_mul, mul_comm]
+
+/-- The descended antipode `S̄ : H_ab → H_ab`. -/
+noncomputable def Sab : Hab k →ₐ[k] Hab k :=
+  RingQuot.liftAlgHom k ⟨SalgHom k, SalgHom_resp_commRel k⟩
+
+/-- The descent square: `S̄ ∘ π = π ∘ S`. -/
+theorem Sab_π (x : H k) : Sab k (π k x) = π k (antipode k x) :=
+  RingQuot.liftAlgHom_mkAlgHom_apply k _ (SalgHom_resp_commRel k) x
+
+/-- `μ̄ ∘ (π⊗π) = π ∘ μ` (multiplication naturality, `π` an algebra hom). -/
+theorem mul'_π :
+    LinearMap.mul' k (Hab k) ∘ₗ TensorProduct.map (π k).toLinearMap (π k).toLinearMap
+      = (π k).toLinearMap ∘ₗ LinearMap.mul' k (H k) := by
+  apply TensorProduct.ext'
+  intro a b
+  simp only [LinearMap.comp_apply, TensorProduct.map_tmul, LinearMap.mul'_apply,
+    AlgHom.toLinearMap_apply, map_mul]
+
+/-- Antipode (left) naturality for the descent: `(S̄⊗id)∘(π⊗π) = (π⊗π)∘(S⊗id)`. -/
+theorem Sab_rTensor_natural :
+    (LinearMap.rTensor (Hab k) (Sab k).toLinearMap)
+        ∘ₗ TensorProduct.map (π k).toLinearMap (π k).toLinearMap
+      = TensorProduct.map (π k).toLinearMap (π k).toLinearMap
+          ∘ₗ LinearMap.rTensor (H k) (antipode k) := by
+  apply TensorProduct.ext'
+  intro a b
+  simp only [LinearMap.comp_apply, TensorProduct.map_tmul, LinearMap.rTensor_tmul,
+    AlgHom.toLinearMap_apply, Sab_π]
+
+/-- Antipode (right) naturality for the descent: `(id⊗S̄)∘(π⊗π) = (π⊗π)∘(id⊗S)`. -/
+theorem Sab_lTensor_natural :
+    (LinearMap.lTensor (Hab k) (Sab k).toLinearMap)
+        ∘ₗ TensorProduct.map (π k).toLinearMap (π k).toLinearMap
+      = TensorProduct.map (π k).toLinearMap (π k).toLinearMap
+          ∘ₗ LinearMap.lTensor (H k) (antipode k) := by
+  apply TensorProduct.ext'
+  intro a b
+  simp only [LinearMap.comp_apply, TensorProduct.map_tmul, LinearMap.lTensor_tmul,
+    AlgHom.toLinearMap_apply, Sab_π]
+
+/-- The (right-factor) left antipode identity, stated for `antipode k` rather than `antipode' k`
+    (`id ⋆ S = u∘ε` re-expressed via `antipode = antipode'`). -/
+theorem lTensor_antipode_eq :
+    LinearMap.mul' k (H k) ∘ₗ LinearMap.lTensor (H k) (antipode k) ∘ₗ Δ k
+      = Algebra.linearMap k (H k) ∘ₗ ε k := by
+  rw [antipode_eq_antipode']
+  exact rightAntipode'_eq k
+
+/-- Left antipode identity on `H_ab`, descended through `π`. -/
+theorem rTensor_Sab_Δab :
+    LinearMap.mul' k (Hab k) ∘ₗ LinearMap.rTensor (Hab k) (Sab k).toLinearMap
+        ∘ₗ (Δab k).toLinearMap
+      = Algebra.linearMap k (Hab k) ∘ₗ (εab k).toLinearMap := by
+  apply Hab_lhom_ext
+  intro x
+  have hLeft := LinearMap.congr_fun (leftAntipode_eq k) x
+  have hNat := LinearMap.congr_fun (Sab_rTensor_natural k) (Δ k x)
+  have hMul := LinearMap.congr_fun (mul'_π k) (LinearMap.rTensor (H k) (antipode k) (Δ k x))
+  simp only [LinearMap.comp_apply] at hLeft hNat hMul ⊢
+  rw [Δab_tl_π, hNat, hMul, hLeft]
+  show π k (Algebra.linearMap k (H k) (ε k x)) = Algebra.linearMap k (Hab k) (εab k (π k x))
+  rw [εab_π]
+  exact (π k).commutes (ε k x)
+
+/-- Right antipode identity on `H_ab`, descended through `π`. -/
+theorem lTensor_Sab_Δab :
+    LinearMap.mul' k (Hab k) ∘ₗ LinearMap.lTensor (Hab k) (Sab k).toLinearMap
+        ∘ₗ (Δab k).toLinearMap
+      = Algebra.linearMap k (Hab k) ∘ₗ (εab k).toLinearMap := by
+  apply Hab_lhom_ext
+  intro x
+  have hRight := LinearMap.congr_fun (lTensor_antipode_eq k) x
+  have hNat := LinearMap.congr_fun (Sab_lTensor_natural k) (Δ k x)
+  have hMul := LinearMap.congr_fun (mul'_π k) (LinearMap.lTensor (H k) (antipode k) (Δ k x))
+  simp only [LinearMap.comp_apply] at hRight hNat hMul ⊢
+  rw [Δab_tl_π, hNat, hMul, hRight]
+  show π k (Algebra.linearMap k (H k) (ε k x)) = Algebra.linearMap k (Hab k) (εab k (π k x))
+  rw [εab_π]
+  exact (π k).commutes (ε k x)
+
+noncomputable instance : HopfAlgebraStruct k (Hab k) where
+  antipode := (Sab k).toLinearMap
+
+/-- `H_ab` is a Hopf algebra: the commutative Connes–Kreimer / Butcher Hopf algebra of
+    rooted forests, obtained from the planar one by the abelianization quotient. -/
+noncomputable instance instHabHopf : HopfAlgebra k (Hab k) where
+  mul_antipode_rTensor_comul := rTensor_Sab_Δab k
+  mul_antipode_lTensor_comul := lTensor_Sab_Δab k
+
+/-! #### Toward the Eulerian-idempotent payoff — Adams operators on `H_ab`.
+
+On the COMMUTATIVE `H_ab` the Eulerian idempotents `e⁽ⁱ⁾` become orthogonal idempotents
+(Patras/Loday), so `e⁽¹⁾∘e⁽¹⁾ = e⁽¹⁾` HOLDS (unlike the planar non-idempotency of D1). The
+principled route is via the Adams operators `Ψⁿ`: on a commutative Hopf algebra each `Ψⁿ` is an
+algebra morphism, whence `Ψᵖ∘Ψq = Ψ^{pq}`, whence the `e⁽ⁱ⁾` are the orthogonal eigen-projectors.
+
+Brick 1 (no commutativity yet): the Adams operators on `H_ab`, and their naturality through `π`
+(`Ψⁿ_ab ∘ π = π ∘ Ψⁿ`), which both defines `Ψⁿ_ab` and ties it to the planar `Ψⁿ`. -/
+
+/-- The Adams operators `Ψⁿ = id^{⋆n}` on `H_ab` (convolution powers of the identity). -/
+noncomputable def adamsAb (n : ℕ) : Hab k →ₗ[k] Hab k :=
+  ((WithConv.toConv (LinearMap.id (R := k) (M := Hab k))) ^ n).ofConv
+
+/-- Element-level convolution on `H_ab`: `(F⋆G)(x) = μ̄((F⊗G)(Δ̄x))`. -/
+theorem conv_apply_ab (F G : Hab k →ₗ[k] Hab k) (x : Hab k) :
+    (WithConv.toConv F * WithConv.toConv G).ofConv x
+      = LinearMap.mul' k (Hab k) (TensorProduct.map F G ((Δab k).toLinearMap x)) := by
+  rw [LinearMap.convMul_def]; rfl
+
+/-- `Ψⁿ⁺¹_ab = id ⋆ Ψⁿ_ab` evaluated. -/
+theorem adamsAb_succ_apply (n : ℕ) (x : Hab k) :
+    adamsAb k (n + 1) x
+      = LinearMap.mul' k (Hab k)
+          (TensorProduct.map LinearMap.id (adamsAb k n) ((Δab k).toLinearMap x)) := by
+  show (((WithConv.toConv (LinearMap.id (R := k) (M := Hab k))) ^ (n + 1)).ofConv) x = _
+  rw [pow_succ', show (WithConv.toConv (LinearMap.id (R := k) (M := Hab k))) ^ n
+        = WithConv.toConv (adamsAb k n) from rfl]
+  exact conv_apply_ab k LinearMap.id (adamsAb k n) x
+
+/-- **Adams naturality**: `Ψⁿ_ab ∘ π = π ∘ Ψⁿ`. The planar Adams operators descend to `H_ab`
+    through the bialgebra quotient map `π`. -/
+theorem adamsAb_natural (n : ℕ) :
+    (adamsAb k n) ∘ₗ (π k).toLinearMap = (π k).toLinearMap ∘ₗ (adams k n) := by
+  induction n with
+  | zero =>
+    apply LinearMap.ext; intro x
+    show (((WithConv.toConv (LinearMap.id (R := k) (M := Hab k))) ^ 0).ofConv) ((π k).toLinearMap x)
+       = (π k).toLinearMap (((WithConv.toConv (LinearMap.id (R := k) (M := H k))) ^ 0).ofConv x)
+    rw [pow_zero, pow_zero]
+    show (1 : WithConv (Hab k →ₗ[k] Hab k)) ((π k).toLinearMap x)
+       = (π k).toLinearMap ((1 : WithConv (H k →ₗ[k] H k)) x)
+    rw [LinearMap.convOne_apply, LinearMap.convOne_apply, AlgHom.toLinearMap_apply]
+    show algebraMap k (Hab k) (εab k (π k x)) = π k (algebraMap k (H k) (ε k x))
+    rw [εab_π]
+    exact ((π k).commutes (ε k x)).symm
+  | succ m ih =>
+    apply LinearMap.ext; intro x
+    have hT : TensorProduct.map LinearMap.id (adamsAb k m)
+          ∘ₗ TensorProduct.map (π k).toLinearMap (π k).toLinearMap
+        = TensorProduct.map (π k).toLinearMap (π k).toLinearMap
+          ∘ₗ TensorProduct.map LinearMap.id (adams k m) := by
+      rw [← TensorProduct.map_comp, ← TensorProduct.map_comp, LinearMap.id_comp,
+          LinearMap.comp_id, ih]
+    have hTx := LinearMap.congr_fun hT (Δ k x)
+    have hMul := LinearMap.congr_fun (mul'_π k) (TensorProduct.map LinearMap.id (adams k m) (Δ k x))
+    simp only [LinearMap.comp_apply, AlgHom.toLinearMap_apply] at hTx hMul ⊢
+    rw [adamsAb_succ_apply, Δab_tl_π, hTx, hMul, adams_succ_apply]
+
+/-! Brick 2 (commutativity enters): each Adams operator `Ψⁿ` is an ALGEBRA morphism on the
+    commutative `H_ab`. We package `Ψⁿ` as an `AlgHom` built by composition — `Ψⁿ⁺¹ = μ̄∘(id⊗Ψⁿ)∘Δ̄`
+    is a composite of the algebra homs `Δ̄`, `id⊗Ψⁿ`, and `μ̄` (the multiplication `μ̄` is an algebra
+    hom precisely because `H_ab` is commutative) — then identify its linear map with `adamsAb`. -/
+
+/-- `Ψⁿ` packaged as an algebra hom on the commutative `H_ab` (`Ψ₀ = u∘ε`,
+    `Ψⁿ⁺¹ = μ̄ ∘ (id ⊗ Ψⁿ) ∘ Δ̄`). -/
+noncomputable def adamsAbHom : ℕ → (Hab k →ₐ[k] Hab k)
+  | 0 => (Algebra.ofId k (Hab k)).comp (εab k)
+  | (n + 1) => (Algebra.TensorProduct.lmul' k).comp
+      ((Algebra.TensorProduct.map (AlgHom.id k (Hab k)) (adamsAbHom n)).comp (Δab k))
+
+/-- The algebra-hom `Ψⁿ` and the convolution-power `Ψⁿ` agree as linear maps. -/
+theorem adamsAbHom_toLinearMap (n : ℕ) : (adamsAbHom k n).toLinearMap = adamsAb k n := by
+  induction n with
+  | zero =>
+    apply LinearMap.ext; intro x
+    show (Algebra.ofId k (Hab k)).comp (εab k) x = adamsAb k 0 x
+    rw [AlgHom.comp_apply]
+    show algebraMap k (Hab k) (εab k x) = adamsAb k 0 x
+    rw [show adamsAb k 0
+          = ((WithConv.toConv (LinearMap.id (R := k) (M := Hab k))) ^ 0).ofConv from rfl, pow_zero]
+    show algebraMap k (Hab k) (εab k x) = (1 : WithConv (Hab k →ₗ[k] Hab k)) x
+    rw [LinearMap.convOne_apply]
+    rfl
+  | succ m ih =>
+    apply LinearMap.ext; intro x
+    rw [adamsAb_succ_apply]
+    have e1 : (Algebra.TensorProduct.map (AlgHom.id k (Hab k)) (adamsAbHom k m)).toLinearMap
+        = TensorProduct.map LinearMap.id (adamsAb k m) := by
+      apply TensorProduct.ext'
+      intro a b
+      rw [← ih]
+      simp only [AlgHom.toLinearMap_apply, Algebra.TensorProduct.map_tmul, TensorProduct.map_tmul,
+        AlgHom.coe_id, id_eq, LinearMap.id_apply]
+    show Algebra.TensorProduct.lmul' k
+        ((Algebra.TensorProduct.map (AlgHom.id k (Hab k)) (adamsAbHom k m)) ((Δab k) x))
+      = LinearMap.mul' k (Hab k)
+          (TensorProduct.map LinearMap.id (adamsAb k m) ((Δab k).toLinearMap x))
+    rw [show (Algebra.TensorProduct.lmul' k)
+            ((Algebra.TensorProduct.map (AlgHom.id k (Hab k)) (adamsAbHom k m)) ((Δab k) x))
+          = LinearMap.mul' k (Hab k)
+              ((Algebra.TensorProduct.map (AlgHom.id k (Hab k)) (adamsAbHom k m)).toLinearMap
+                ((Δab k).toLinearMap x)) from rfl,
+        e1]
+
+/-- **Brick 2 — `Ψⁿ` is an algebra morphism on `H_ab`**: `Ψⁿ(ab) = Ψⁿ(a)·Ψⁿ(b)`. The key
+    commutative-Hopf fact behind the orthogonality of the Eulerian idempotents. -/
+theorem adamsAb_mul (n : ℕ) (a b : Hab k) :
+    adamsAb k n (a * b) = adamsAb k n a * adamsAb k n b := by
+  rw [← adamsAbHom_toLinearMap]
+  show (adamsAbHom k n) (a * b) = (adamsAbHom k n) a * (adamsAbHom k n) b
+  rw [map_mul]
+
+/-! Brick 3: the Adams composition law `Ψᵖ ∘ Ψq = Ψ^{pq}`. Post-composition by an algebra hom
+    distributes over convolution (`LinearMap.algHom_comp_convMul_distrib`), so an algebra-hom
+    `φ` post-composed with the convolution power `Ψᵖ = id^{⋆p}` gives `(φ ∘ id)^{⋆p} = (toConv φ)^p`.
+    Taking `φ = Ψq` (an algebra hom by Brick 2) yields `Ψq ∘ Ψᵖ = (Ψq)^{⋆p} = id^{⋆qp} = Ψ^{qp}`. -/
+
+/-- An algebra hom `φ` post-composed with the Adams operator `Ψᵖ` is the `p`-th convolution power
+    of `φ` itself: `φ ∘ Ψᵖ = (toConv φ)^p` in `WithConv`. -/
+theorem algHom_comp_adamsAb (φ : Hab k →ₐ[k] Hab k) (p : ℕ) :
+    φ.toLinearMap ∘ₗ adamsAb k p = ((WithConv.toConv φ.toLinearMap) ^ p).ofConv := by
+  induction p with
+  | zero =>
+    show φ.toLinearMap ∘ₗ ((WithConv.toConv (LinearMap.id (R := k) (M := Hab k))) ^ 0).ofConv
+       = ((WithConv.toConv φ.toLinearMap) ^ 0).ofConv
+    rw [pow_zero, pow_zero]
+    apply LinearMap.ext; intro x
+    rw [LinearMap.comp_apply]
+    show φ.toLinearMap ((1 : WithConv (Hab k →ₗ[k] Hab k)) x)
+       = (1 : WithConv (Hab k →ₗ[k] Hab k)) x
+    rw [LinearMap.convOne_apply, AlgHom.toLinearMap_apply, AlgHom.commutes]
+  | succ n ih =>
+    show φ.toLinearMap ∘ₗ ((WithConv.toConv (LinearMap.id (R := k) (M := Hab k))) ^ (n + 1)).ofConv
+       = ((WithConv.toConv φ.toLinearMap) ^ (n + 1)).ofConv
+    rw [pow_succ' (WithConv.toConv (LinearMap.id (R := k) (M := Hab k))) n,
+        LinearMap.algHom_comp_convMul_distrib, WithConv.ofConv_toConv, LinearMap.comp_id,
+        show φ.toLinearMap ∘ₗ ((WithConv.toConv (LinearMap.id (R := k) (M := Hab k))) ^ n).ofConv
+          = ((WithConv.toConv φ.toLinearMap) ^ n).ofConv from ih,
+        WithConv.toConv_ofConv, pow_succ' (WithConv.toConv φ.toLinearMap) n]
+
+/-- **Brick 3 — the Adams composition law `Ψᵖ ∘ Ψq = Ψ^{pq}`** on the commutative `H_ab`. The
+    Adams (Hopf-power) operators form a commuting family of algebra endomorphisms realising the
+    multiplicative monoid `(ℕ, ·)`; this is the structural reason the Eulerian idempotents are
+    orthogonal. -/
+theorem adamsAb_comp (p q : ℕ) :
+    adamsAb k p ∘ₗ adamsAb k q = adamsAb k (p * q) := by
+  have h := algHom_comp_adamsAb k (adamsAbHom k p) q
+  rw [adamsAbHom_toLinearMap] at h
+  rw [h, show (WithConv.toConv (adamsAb k p))
+        = (WithConv.toConv (LinearMap.id (R := k) (M := Hab k))) ^ p from
+        WithConv.toConv_ofConv _, ← pow_mul]
+  rfl
+
+/-! Brick 4 — toward `e⁽¹⁾∘e⁽¹⁾ = e⁽¹⁾` on the commutative `H_ab`, via the finite-difference engine.
+
+    The route AVOIDS the full Eulerian decomposition / Vandermonde inversion. The point: if `v` is
+    an Adams eigenvector with `Ψⁱ(v) = i·v` for all `i` (which `v = e⁽¹⁾(x)` is, since `Ψⁱ∘e⁽¹⁾ = i·e⁽¹⁾`),
+    then expanding `J^{⋆j} = (id − u∘ε)^{⋆j} = Σᵢ (-1)^{j-i} C(j,i) Ψⁱ` and applying to `v` collapses
+    each `J^{⋆j}(v)` to `(Σᵢ (-1)^{j-i} C(j,i)·i)·v = δ_{j,1}·v` by the finite-difference identity below,
+    so `e⁽¹⁾(v) = Σⱼ ((-1)^{j+1}/j)·J^{⋆j}(v) = 1·v = v`, i.e. `e⁽¹⁾` is the identity on its own image. -/
+
+/-- **Finite-difference engine**: the `j`-th finite difference of the identity sequence `i ↦ i`,
+    `∑ᵢ (-1)^{j-i} C(j,i)·i = δ_{j,1}`. This collapses the convolution-log of an Adams eigenvector
+    to its weight-1 component — the combinatorial heart of the Eulerian idempotency on `H_ab`. -/
+theorem alternating_choose_weighted (j : ℕ) :
+    ∑ i ∈ Finset.range (j + 1), ((-1 : ℤ) ^ (j - i) * (j.choose i) * i)
+      = if j = 1 then 1 else 0 := by
+  rcases j with _ | n
+  · simp
+  · rw [Finset.sum_range_succ']
+    have hinner : ∀ i ∈ Finset.range (n + 1),
+        ((-1 : ℤ) ^ (n + 1 - (i + 1)) * ((n + 1).choose (i + 1)) * ((i + 1 : ℕ) : ℤ))
+          = (n + 1 : ℤ) * ((-1 : ℤ) ^ (n - i) * (n.choose i)) := by
+      intro i _
+      have hc : (((n + 1).choose (i + 1) : ℤ)) * ((i + 1 : ℕ) : ℤ) = (n + 1 : ℤ) * (n.choose i) := by
+        exact_mod_cast (Nat.succ_mul_choose_eq n i).symm
+      rw [show n + 1 - (i + 1) = n - i from by omega, mul_assoc, hc]
+      ring
+    rw [Finset.sum_congr rfl hinner, ← Finset.mul_sum]
+    have hsum : ∑ i ∈ Finset.range (n + 1), ((-1 : ℤ) ^ (n - i) * (n.choose i)) = (0 : ℤ) ^ n := by
+      have hap := add_pow (1 : ℤ) (-1) n
+      simp only [one_pow, one_mul, show (1 : ℤ) + (-1) = 0 from by ring] at hap
+      rw [hap]
+    simp only [Nat.cast_zero, mul_zero, add_zero, Nat.sub_zero, hsum]
+    rcases n with _ | m
+    · simp
+    · simp [pow_succ]
+
+/-! Brick B (binomial expansion) — `J_ab^{⋆j}` into Adams operators on the commutative `H_ab`.
+    Toward `e⁽¹⁾∘e⁽¹⁾ = e⁽¹⁾`: expand the convolution-log's `J^{⋆j}` into the Adams basis so that,
+    on an Adams eigenvector, the finite-difference engine `alternating_choose_weighted` collapses it. -/
+
+-- **Brick B.** On the commutative `H_ab`, the convolution power `J_ab^{⋆j} = (id − u∘ε)^{⋆j}`
+-- expands into Adams operators: `(J_ab^j)(x) = Σ_{i=0}^{j} (-1)^{j-i} C(j,i) · Ψⁱ(x)`. Pure ring
+-- algebra in the commutative convolution ring (`convCommRing`); no nilpotency needed. The
+-- `maxHeartbeats 0` is the documented WithConv `whnf` cost — the proof itself is finite/elementary
+-- (`Commute.add_pow` on `id + (-1)`, then `ofConv` linearity per term via the `key` scalar bridge).
+set_option maxHeartbeats 0 in
+theorem JcAb_pow_ofConv_eq_adams_sum (j : ℕ) (x : Hab k) :
+    ((WithConv.toConv (LinearMap.id (R := k) (M := Hab k)) - 1) ^ j).ofConv x
+      = ∑ i ∈ Finset.range (j + 1),
+          ((-1 : k) ^ (j - i) * (j.choose i : k)) • adamsAb k i x := by
+  have hcomm : Commute (WithConv.toConv (LinearMap.id (R := k) (M := Hab k)))
+      (-1 : WithConv (Hab k →ₗ[k] Hab k)) := Commute.neg_one_right _
+  have key : ∀ (e c : ℕ),
+      (-1 : WithConv (Hab k →ₗ[k] Hab k)) ^ e * (c : WithConv (Hab k →ₗ[k] Hab k))
+        = ((-1 : k) ^ e * (c : k)) • (1 : WithConv (Hab k →ₗ[k] Hab k)) := by
+    intro e c
+    have hc : ((c : k) • (1 : WithConv (Hab k →ₗ[k] Hab k)))
+        = (c : WithConv (Hab k →ₗ[k] Hab k)) := by
+      rw [Nat.cast_smul_eq_nsmul, nsmul_eq_mul, mul_one]
+    have hpow : (-1 : WithConv (Hab k →ₗ[k] Hab k)) ^ e
+        = (-1 : k) ^ e • (1 : WithConv (Hab k →ₗ[k] Hab k)) := by
+      rw [← neg_one_smul k (1 : WithConv (Hab k →ₗ[k] Hab k)), smul_pow, one_pow]
+    rw [hpow, smul_mul_assoc, one_mul, mul_smul, hc]
+  rw [sub_eq_add_neg, hcomm.add_pow, WithConv.ofConv_sum, LinearMap.sum_apply]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [mul_assoc, key (j - i) (j.choose i), mul_smul_comm, mul_one,
+      WithConv.ofConv_smul, LinearMap.smul_apply]
+  rfl
+
+/-! Brick A scaffolding — `J^{⋆j}` naturality through `π` and per-degree nilpotency on `H_ab`. -/
+
+-- **Planar Brick B.** Same binomial expansion on the planar `H` (the convolution ring is
+-- non-commutative, but `id` and `1` commute, so `Commute.add_pow` still applies). `maxHeartbeats 0`
+-- for the WithConv `whnf` cost. Used to transport `J^{⋆j}` through `π`.
+set_option maxHeartbeats 0 in
+theorem Jc_pow_ofConv_eq_adams_sum (j : ℕ) (z : H k) :
+    ((Jc k) ^ j).ofConv z
+      = ∑ i ∈ Finset.range (j + 1),
+          ((-1 : k) ^ (j - i) * (j.choose i : k)) • adams k i z := by
+  have hcomm : Commute (WithConv.toConv (LinearMap.id (R := k) (M := H k)))
+      (-1 : WithConv (H k →ₗ[k] H k)) := Commute.neg_one_right _
+  have key : ∀ (e c : ℕ),
+      (-1 : WithConv (H k →ₗ[k] H k)) ^ e * (c : WithConv (H k →ₗ[k] H k))
+        = ((-1 : k) ^ e * (c : k)) • (1 : WithConv (H k →ₗ[k] H k)) := by
+    intro e c
+    have hc : ((c : k) • (1 : WithConv (H k →ₗ[k] H k)))
+        = (c : WithConv (H k →ₗ[k] H k)) := by
+      rw [Nat.cast_smul_eq_nsmul, nsmul_eq_mul, mul_one]
+    have hpow : (-1 : WithConv (H k →ₗ[k] H k)) ^ e
+        = (-1 : k) ^ e • (1 : WithConv (H k →ₗ[k] H k)) := by
+      rw [← neg_one_smul k (1 : WithConv (H k →ₗ[k] H k)), smul_pow, one_pow]
+    rw [hpow, smul_mul_assoc, one_mul, mul_smul, hc]
+  rw [Jc, sub_eq_add_neg, hcomm.add_pow, WithConv.ofConv_sum, LinearMap.sum_apply]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [mul_assoc, key (j - i) (j.choose i), mul_smul_comm, mul_one,
+      WithConv.ofConv_smul, LinearMap.smul_apply]
+  rfl
+
+-- **`J^{⋆j}` naturality through `π`.** Both Brick-B expansions + Adams naturality (`adamsAb_natural`).
+theorem Jc_pow_ofConv_natural (j : ℕ) (z : H k) :
+    π k (((Jc k) ^ j).ofConv z)
+      = ((WithConv.toConv (LinearMap.id (R := k) (M := Hab k)) - 1) ^ j).ofConv (π k z) := by
+  rw [Jc_pow_ofConv_eq_adams_sum, map_sum, JcAb_pow_ofConv_eq_adams_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  have hnat : π k (adams k i z) = adamsAb k i (π k z) := by
+    have h := LinearMap.congr_fun (adamsAb_natural k i) z
+    simpa only [LinearMap.comp_apply, AlgHom.toLinearMap_apply] using h.symm
+  rw [map_smul, hnat]
+
+-- **Per-degree nilpotency on `H_ab`.** `J_ab^{⋆n}` kills `π`-images of forests with `< n` nodes
+-- (transport of the planar `Jc_pow_ofConv_sf_eq_zero` through `π`). Makes the log series finite per degree.
+theorem JcAb_pow_ofConv_sf_eq_zero (n : ℕ) (f : Forest) (h : sizeF f < n) :
+    ((WithConv.toConv (LinearMap.id (R := k) (M := Hab k)) - 1) ^ n).ofConv (π k (sf k f)) = 0 := by
+  rw [← Jc_pow_ofConv_natural, Jc_pow_ofConv_sf_eq_zero k n f h, map_zero]
+
+/-! Brick A core — the Φ_p ring-hom step: post-composition by `Ψᵖ` (`adamsAb p`, an algebra hom)
+    is a ⋆-ring hom, sending `J_ab ↦ Yᵖ − 1` (`Y = toConv id_ab`). This is `Ψᵖ ∘ e = log(Yᵖ)`. -/
+
+-- General: an algebra hom `φ` post-composed with a convolution power `g^{⋆j}` is the `j`-th
+-- convolution power of `φ ∘ g`: `φ ∘ (g^j).ofConv = ((toConv(φ ∘ g.ofConv))^j).ofConv`. Mirrors
+-- `algHom_comp_adamsAb` (the case `g = toConv id`); pure `algHom_comp_convMul_distrib` induction.
+theorem algHom_comp_convPow (φ : Hab k →ₐ[k] Hab k)
+    (g : WithConv (Hab k →ₗ[k] Hab k)) (j : ℕ) :
+    φ.toLinearMap ∘ₗ (g ^ j).ofConv
+      = ((WithConv.toConv (φ.toLinearMap ∘ₗ g.ofConv)) ^ j).ofConv := by
+  induction j with
+  | zero =>
+    rw [pow_zero, pow_zero]
+    apply LinearMap.ext; intro x
+    rw [LinearMap.comp_apply]
+    show φ.toLinearMap ((1 : WithConv (Hab k →ₗ[k] Hab k)) x) = (1 : WithConv (Hab k →ₗ[k] Hab k)) x
+    rw [LinearMap.convOne_apply, AlgHom.toLinearMap_apply, AlgHom.commutes]
+  | succ n ih =>
+    rw [pow_succ' g n, LinearMap.algHom_comp_convMul_distrib,
+        show WithConv.toConv (φ.toLinearMap ∘ₗ (g ^ n).ofConv)
+            = (WithConv.toConv (φ.toLinearMap ∘ₗ g.ofConv)) ^ n from by
+          rw [ih, WithConv.toConv_ofConv],
+        ← pow_succ']
+
+-- **Φ_p on `J_ab`**: `Ψᵖ ∘ (J_ab^{⋆j}) = (Yᵖ − 1)^{⋆j}` (post-composition sends `J_ab ↦ Yᵖ − 1`).
+theorem adamsAb_comp_JcAb_pow (p j : ℕ) (y : Hab k) :
+    adamsAb k p (((WithConv.toConv (LinearMap.id (R := k) (M := Hab k)) - 1) ^ j).ofConv y)
+      = (((WithConv.toConv (LinearMap.id (R := k) (M := Hab k))) ^ p - 1) ^ j).ofConv y := by
+  have hPhi : WithConv.toConv ((adamsAbHom k p).toLinearMap
+        ∘ₗ (WithConv.toConv (LinearMap.id (R := k) (M := Hab k)) - 1).ofConv)
+      = (WithConv.toConv (LinearMap.id (R := k) (M := Hab k))) ^ p - 1 := by
+    rw [WithConv.ofConv_sub, WithConv.ofConv_toConv, LinearMap.comp_sub, WithConv.toConv_sub]
+    congr 1
+    · rw [LinearMap.comp_id, adamsAbHom_toLinearMap, adamsAb, WithConv.toConv_ofConv]
+    · have hu : (adamsAbHom k p).toLinearMap ∘ₗ (1 : WithConv (Hab k →ₗ[k] Hab k)).ofConv
+          = (1 : WithConv (Hab k →ₗ[k] Hab k)).ofConv := by
+        apply LinearMap.ext; intro c
+        rw [LinearMap.comp_apply]
+        show (adamsAbHom k p).toLinearMap ((1 : WithConv (Hab k →ₗ[k] Hab k)) c)
+          = (1 : WithConv (Hab k →ₗ[k] Hab k)) c
+        rw [LinearMap.convOne_apply, AlgHom.toLinearMap_apply, AlgHom.commutes]
+      rw [hu, WithConv.toConv_ofConv]
+  have hgen := LinearMap.congr_fun
+    (algHom_comp_convPow k (adamsAbHom k p)
+      (WithConv.toConv (LinearMap.id (R := k) (M := Hab k)) - 1) j) y
+  rw [LinearMap.comp_apply, hPhi, adamsAbHom_toLinearMap] at hgen
+  exact hgen
+
+/-! Brick A step 2 — eval₂ plumbing: bridge the PowerSeries coeff identity (`coeff_logTrunc_pow`)
+    to the convolution sums via `eval₂ (X ↦ J_ab)`, then kill high powers with nilpotency. -/
+
+/-- `J_ab = id − u∘ε` on `H_ab`, as a convolution-ring element. -/
+noncomputable def JcAb : WithConv (Hab k →ₗ[k] Hab k) :=
+  WithConv.toConv (LinearMap.id (R := k) (M := Hab k)) - 1
+
+/-- `r ↦ r • 1` as a ring hom `k →+* WithConv(H_ab)` (image central; `convCommRing`). -/
+noncomputable def smulOne : k →+* WithConv (Hab k →ₗ[k] Hab k) where
+  toFun r := r • (1 : WithConv (Hab k →ₗ[k] Hab k))
+  map_one' := one_smul _ _
+  map_mul' r s := by dsimp only; rw [smul_mul_assoc, one_mul, smul_smul]
+  map_zero' := zero_smul _ _
+  map_add' r s := add_smul _ _ _
+
+/-- The Eulerian coefficient `(-1)^{j+1}/j` equals the `j`-th coefficient of the formal `log`. -/
+theorem eulerCoef_eq_coeff_log (j : ℕ) :
+    eulerCoef k j = PowerSeries.coeff j (PowerSeries.log k) := by
+  rw [eulerCoef, PowerSeries.coeff_log]
+  split_ifs with h
+  · subst h; simp
+  · rfl
+
+/-- `eval₂ smulOne J_ab P`, applied through `.ofConv` to `w`, is the explicit sum
+    `Σₘ (P.coeff m) • (J_ab^m).ofConv w`. -/
+set_option maxHeartbeats 0 in
+theorem eval₂_ofConv (P : Polynomial k) (w : Hab k) :
+    (Polynomial.eval₂ (smulOne k) (JcAb k) P).ofConv w
+      = ∑ m ∈ Finset.range (P.natDegree + 1), (P.coeff m) • ((JcAb k ^ m).ofConv w) := by
+  rw [Polynomial.eval₂_eq_sum_range, WithConv.ofConv_sum, LinearMap.sum_apply]
+  apply Finset.sum_congr rfl
+  intro m _
+  show (((P.coeff m) • (1 : WithConv (Hab k →ₗ[k] Hab k))) * (JcAb k) ^ m).ofConv w = _
+  rw [smul_mul_assoc, one_mul, WithConv.ofConv_smul, LinearMap.smul_apply]
+
+/-- The truncated `∑ⱼ cⱼ X^j` polynomial has `coeff m = cₘ` for `m ≤ N`. -/
+theorem PR_coeff (N m : ℕ) (hm : m ≤ N) :
+    (∑ j ∈ Finset.range (N + 1),
+        Polynomial.C (PowerSeries.coeff j (PowerSeries.log k)) * Polynomial.X ^ j).coeff m
+      = PowerSeries.coeff m (PowerSeries.log k) := by
+  rw [Polynomial.finset_sum_coeff, Finset.sum_eq_single m]
+  · simp [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+  · intro b _ hbm
+    simp [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, hbm, Ne.symm hbm]
+  · intro hm'; exact absurd (Finset.mem_range.2 (Nat.lt_succ_of_le hm)) hm'
+
+/-- **(★) — the eigen-transport identity** on a per-degree-nilpotent `w`: applying `Ψᵖ` to the
+    truncated convolution-log scales it by `p`. Proven by evaluating the polynomial `coeff_logTrunc_pow`
+    identity at `J_ab` (`eval₂`), killing the surplus `J_ab^{>N}` by nilpotency. -/
+set_option maxHeartbeats 0 in
+theorem star_identity (p N : ℕ) (w : Hab k)
+    (hnil : ∀ m, N < m → ((JcAb k) ^ m).ofConv w = 0) :
+    (∑ j ∈ Finset.range (N + 1), PowerSeries.coeff j (PowerSeries.log k) •
+        ((WithConv.toConv (LinearMap.id (R := k) (M := Hab k)) ^ p - 1) ^ j).ofConv w)
+      = (p : k) • ∑ j ∈ Finset.range (N + 1),
+          PowerSeries.coeff j (PowerSeries.log k) • ((JcAb k ^ j).ofConv w) := by
+  set Y := WithConv.toConv (LinearMap.id (R := k) (M := Hab k)) with hY
+  set PL : Polynomial k :=
+    ∑ j ∈ Finset.range (N + 1),
+      Polynomial.C (PowerSeries.coeff j (PowerSeries.log k)) * ((1 + Polynomial.X) ^ p - 1) ^ j with hPL
+  set PR : Polynomial k :=
+    ∑ j ∈ Finset.range (N + 1),
+      Polynomial.C (PowerSeries.coeff j (PowerSeries.log k)) * Polynomial.X ^ j with hPR
+  set D : Polynomial k := PL - Polynomial.C (p : k) * PR with hD
+  have hYeq : (1 : WithConv (Hab k →ₗ[k] Hab k)) + JcAb k = Y := by rw [JcAb, hY]; ring
+  have hevPL : (Polynomial.eval₂ (smulOne k) (JcAb k) PL).ofConv w
+      = ∑ j ∈ Finset.range (N + 1),
+          PowerSeries.coeff j (PowerSeries.log k) • ((Y ^ p - 1) ^ j).ofConv w := by
+    have hpoly : Polynomial.eval₂ (smulOne k) (JcAb k) PL
+        = ∑ j ∈ Finset.range (N + 1), PowerSeries.coeff j (PowerSeries.log k) • (Y ^ p - 1) ^ j := by
+      rw [hPL, Polynomial.eval₂_finset_sum]
+      refine Finset.sum_congr rfl fun j _ => ?_
+      rw [Polynomial.eval₂_mul, Polynomial.eval₂_C, Polynomial.eval₂_pow, Polynomial.eval₂_sub,
+          Polynomial.eval₂_pow, Polynomial.eval₂_add, Polynomial.eval₂_one, Polynomial.eval₂_X,
+          Polynomial.eval₂_one, hYeq]
+      show ((PowerSeries.coeff j (PowerSeries.log k)) • (1 : WithConv (Hab k →ₗ[k] Hab k)))
+            * (Y ^ p - 1) ^ j = _
+      rw [smul_mul_assoc, one_mul]
+    rw [hpoly, WithConv.ofConv_sum, LinearMap.sum_apply]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    rw [WithConv.ofConv_smul, LinearMap.smul_apply]
+  have hevPR : (Polynomial.eval₂ (smulOne k) (JcAb k) PR).ofConv w
+      = ∑ j ∈ Finset.range (N + 1),
+          PowerSeries.coeff j (PowerSeries.log k) • ((JcAb k ^ j).ofConv w) := by
+    have hpoly : Polynomial.eval₂ (smulOne k) (JcAb k) PR
+        = ∑ j ∈ Finset.range (N + 1), PowerSeries.coeff j (PowerSeries.log k) • (JcAb k) ^ j := by
+      rw [hPR, Polynomial.eval₂_finset_sum]
+      refine Finset.sum_congr rfl fun j _ => ?_
+      rw [Polynomial.eval₂_mul, Polynomial.eval₂_C, Polynomial.eval₂_pow, Polynomial.eval₂_X]
+      show ((PowerSeries.coeff j (PowerSeries.log k)) • (1 : WithConv (Hab k →ₗ[k] Hab k)))
+            * (JcAb k) ^ j = _
+      rw [smul_mul_assoc, one_mul]
+    rw [hpoly, WithConv.ofConv_sum, LinearMap.sum_apply]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    rw [WithConv.ofConv_smul, LinearMap.smul_apply]
+  have hDcoeff : ∀ m, m ≤ N → D.coeff m = 0 := by
+    intro m hm
+    rw [hD, Polynomial.coeff_sub, Polynomial.coeff_C_mul, hPL, polyPL_coeff p N m hm, hPR,
+        PR_coeff N m hm, nsmul_eq_mul]
+    ring
+  have hD0 : (Polynomial.eval₂ (smulOne k) (JcAb k) D).ofConv w = 0 := by
+    rw [eval₂_ofConv]
+    apply Finset.sum_eq_zero
+    intro m _
+    rcases le_or_lt m N with h | h
+    · rw [hDcoeff m h, zero_smul]
+    · rw [hnil m h, smul_zero]
+  have hevD : (Polynomial.eval₂ (smulOne k) (JcAb k) D).ofConv w
+      = (Polynomial.eval₂ (smulOne k) (JcAb k) PL).ofConv w
+        - (p : k) • (Polynomial.eval₂ (smulOne k) (JcAb k) PR).ofConv w := by
+    rw [hD, Polynomial.eval₂_sub, Polynomial.eval₂_mul, Polynomial.eval₂_C, WithConv.ofConv_sub,
+        LinearMap.sub_apply]
+    congr 1
+    show (((p : k) • (1 : WithConv (Hab k →ₗ[k] Hab k))) *
+            Polynomial.eval₂ (smulOne k) (JcAb k) PR).ofConv w = _
+    rw [smul_mul_assoc, one_mul, WithConv.ofConv_smul, LinearMap.smul_apply]
+  rw [hevD, hevPL, hevPR, sub_eq_zero] at hD0
+  exact hD0
+
+/-- `π(e⁽¹⁾ y)` as a truncated convolution-log sum on `H_ab` (any degree bound `M ≥ deg(y)`). -/
+theorem pi_eulerian1_eq (y : H k) (M : ℕ) (hMy : ∀ a ∈ y.support, sizeF a ≤ M) :
+    π k (eulerian1 k y)
+      = ∑ j ∈ Finset.range (M + 1),
+          PowerSeries.coeff j (PowerSeries.log k) • ((JcAb k ^ j).ofConv (π k y)) := by
+  rw [eulerian1_eq_logTrunc k y M hMy, logTrunc_apply, map_sum]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  rw [map_smul, eulerCoef_eq_coeff_log, Jc_pow_ofConv_natural]
+
+/-- **Adams eigen-relation on a basis forest**: `Ψᵖ(π(e⁽¹⁾(sf f))) = p · π(e⁽¹⁾(sf f))`. -/
+theorem adamsAb_eigen_basis (p : ℕ) (f : Forest) :
+    adamsAb k p (π k (eulerian1 k (sf k f))) = (p : k) • π k (eulerian1 k (sf k f)) := by
+  have hMy : ∀ a ∈ (sf k f).support, sizeF a ≤ sizeF f := by
+    intro a ha
+    rw [show sf k f = Finsupp.single f (1 : k) from rfl,
+        Finsupp.support_single_ne_zero f one_ne_zero, Finset.mem_singleton] at ha
+    rw [ha]
+  rw [pi_eulerian1_eq k (sf k f) (sizeF f) hMy, map_sum]
+  rw [Finset.sum_congr rfl (fun j _ => by rw [map_smul, adamsAb_comp_JcAb_pow] :
+    ∀ j ∈ Finset.range (sizeF f + 1),
+      adamsAb k p (PowerSeries.coeff j (PowerSeries.log k) • ((JcAb k ^ j).ofConv (π k (sf k f))))
+        = PowerSeries.coeff j (PowerSeries.log k) •
+            ((WithConv.toConv (LinearMap.id (R := k) (M := Hab k)) ^ p - 1) ^ j).ofConv
+              (π k (sf k f)))]
+  exact star_identity k p (sizeF f) (π k (sf k f))
+    (fun m hm => JcAb_pow_ofConv_sf_eq_zero k m f hm)
+
+/-- **Adams eigen-relation** (general): `Ψᵖ(π(e⁽¹⁾ x)) = p · π(e⁽¹⁾ x)` for all `x`. -/
+theorem adamsAb_eigen (p : ℕ) (x : H k) :
+    adamsAb k p (π k (eulerian1 k x)) = (p : k) • π k (eulerian1 k x) := by
+  induction x using Finsupp.induction_linear with
+  | h0 => simp
+  | hadd f g hf hg => simp only [map_add, smul_add]; rw [hf, hg]
+  | hsingle a b =>
+    have hsa : (Finsupp.single a b : H k) = b • sf k a := by
+      rw [show sf k a = Finsupp.single a (1 : k) from rfl, Finsupp.smul_single, smul_eq_mul, mul_one]
+    rw [hsa]
+    simp only [map_smul]
+    rw [adamsAb_eigen_basis k p a, smul_comm]
+
+/-! Brick C — the finite-difference collapse: on an Adams eigenvector the convolution-log truncation
+    collapses to the eigenvector itself (only the weight-1 term survives). -/
+
+/-- **Brick C (collapse).** On an Adams eigenvector `v` (`Ψⁱ(v) = i·v`), the truncated convolution-log
+    is the identity: `Σⱼ≤M cⱼ · J_ab^{⋆j}(v) = v` (`M ≥ 1`). The `J_ab^{⋆j}` expands into Adams ops
+    (Brick B), the eigen-relation turns each into a scalar, and the finite-difference identity
+    `alternating_choose_weighted` kills all but `j = 1` (where `c₁ = 1`). -/
+theorem brickC (v : Hab k) (M : ℕ) (hM : 1 ≤ M)
+    (heig : ∀ i, adamsAb k i v = (i : k) • v) :
+    (∑ j ∈ Finset.range (M + 1), PowerSeries.coeff j (PowerSeries.log k) • ((JcAb k ^ j).ofConv v))
+      = v := by
+  have hcollapse : ∀ j, (JcAb k ^ j).ofConv v = (if j = 1 then (1 : k) else 0) • v := by
+    intro j
+    rw [JcAb, JcAb_pow_ofConv_eq_adams_sum,
+        Finset.sum_congr rfl (fun i _ => by rw [heig i, smul_smul] :
+          ∀ i ∈ Finset.range (j + 1),
+            ((-1 : k) ^ (j - i) * (j.choose i : k)) • adamsAb k i v
+              = ((-1 : k) ^ (j - i) * (j.choose i : k) * (i : k)) • v),
+        ← Finset.sum_smul]
+    congr 1
+    rw [show (∑ i ∈ Finset.range (j + 1), (-1 : k) ^ (j - i) * (j.choose i : k) * (i : k))
+        = ((if j = 1 then (1 : ℤ) else 0) : k) from by
+          rw [← alternating_choose_weighted j]; push_cast; ring]
+    split_ifs <;> simp
+  rw [Finset.sum_congr rfl (fun j _ => by rw [hcollapse j] :
+      ∀ j ∈ Finset.range (M + 1),
+        PowerSeries.coeff j (PowerSeries.log k) • ((JcAb k ^ j).ofConv v)
+          = PowerSeries.coeff j (PowerSeries.log k) • ((if j = 1 then (1 : k) else 0) • v)),
+      Finset.sum_eq_single 1]
+  · rw [if_pos rfl, one_smul, PowerSeries.coeff_one_log, one_smul]
+  · intro b _ hb; rw [if_neg hb, zero_smul, smul_zero]
+  · intro h1; exact absurd (Finset.mem_range.2 (by omega : 1 < M + 1)) h1
+
+/-- **`e⁽¹⁾ ∘ e⁽¹⁾ = e⁽¹⁾` on the commutative `H_ab`** (the Eulerian idempotency, via `π`). The first
+    Eulerian idempotent is genuinely idempotent on the abelianized Connes–Kreimer / Butcher Hopf
+    algebra — the payoff. Combines `pi_eulerian1_eq` (π∘e as a truncated convolution-log), the Adams
+    eigen-relation `adamsAb_eigen`, and the Brick-C collapse. -/
+theorem eulerian1_idem_ab (x : H k) :
+    π k (eulerian1 k (eulerian1 k x)) = π k (eulerian1 k x) := by
+  set M := (eulerian1 k x).support.sup sizeF + 1 with hMdef
+  have hMy : ∀ a ∈ (eulerian1 k x).support, sizeF a ≤ M := fun a ha =>
+    le_trans (Finset.le_sup ha) (by rw [hMdef]; omega)
+  rw [pi_eulerian1_eq k (eulerian1 k x) M hMy]
+  exact brickC k (π k (eulerian1 k x)) M (by rw [hMdef]; omega) (fun i => adamsAb_eigen k i x)
+
 end CK
 
 #print axioms CK.instCKHopf
 
 #print axioms CK.instCKCoalg
 #print axioms CK.instCKBialg
+
+#print axioms CK.adams
+#print axioms CK.toConv_adams_add
+#print axioms CK.adamsUnit
+#print axioms CK.adamsUnit_inv_val
+
+#print axioms CK.conv_ofConv_sf
+#print axioms CK.Jc_ofConv_sf
+#print axioms CK.Jc_pow_ofConv_sf_eq_zero
+
+#print axioms CK.eulerian1
+#print axioms CK.eulerian1_one
+#print axioms CK.eulerian1_dot
+#print axioms CK.eulerian1_idem_dot
+
+#print axioms CK.adams_unit
+#print axioms CK.adams_primitive
+
+#print axioms CK.IsPrimitive.counit_zero
+#print axioms CK.Jc_ofConv_primitive
+#print axioms CK.Jc_pow_ofConv_primitive
+
+#print axioms CK.eulerian1_eq_logTrunc
+#print axioms CK.eulerian1_primitive
+
+#print axioms CK.π
+#print axioms CK.π_mul_comm
+#print axioms CK.Δab
+#print axioms CK.Δab_π
+#print axioms CK.εab
+#print axioms CK.εab_π
+#print axioms CK.coassoc_Hab
+#print axioms CK.instHabCoalg
+#print axioms CK.instHabBialg
+#print axioms CK.Sab
+#print axioms CK.Sab_π
+#print axioms CK.rTensor_Sab_Δab
+#print axioms CK.lTensor_Sab_Δab
+#print axioms CK.instHabHopf
+#print axioms CK.adamsAb
+#print axioms CK.adamsAb_natural
+#print axioms CK.adamsAbHom_toLinearMap
+#print axioms CK.adamsAb_mul
+#print axioms CK.algHom_comp_adamsAb
+#print axioms CK.adamsAb_comp
+#print axioms CK.alternating_choose_weighted
+#print axioms CK.JcAb_pow_ofConv_eq_adams_sum
+#print axioms CK.Jc_pow_ofConv_eq_adams_sum
+#print axioms CK.Jc_pow_ofConv_natural
+#print axioms CK.JcAb_pow_ofConv_sf_eq_zero
+#print axioms CK.algHom_comp_convPow
+#print axioms CK.adamsAb_comp_JcAb_pow
+#print axioms CK.eulerCoef_eq_coeff_log
+#print axioms CK.eval₂_ofConv
+#print axioms CK.star_identity
+#print axioms CK.adamsAb_eigen
+#print axioms CK.brickC
+#print axioms CK.eulerian1_idem_ab
