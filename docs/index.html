@@ -3,146 +3,233 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rooted-Tree Hopf Algebra Playground — B-series, in your browser</title>
-<meta name="description" content="Run the Connes–Kreimer / Butcher Hopf algebra of rooted trees in your browser: coproduct, antipode, Runge–Kutta order conditions, and the modified equation (Eulerian idempotent). Exact arithmetic, machine-checked in Lean. Free, no install, 0 telemetry.">
+<title>Rooted-Tree Hopf Algebra — interactive B-series playground</title>
+<meta name="description" content="Run the Connes–Kreimer / Butcher Hopf algebra of rooted trees in your browser: coproduct, antipode, Runge–Kutta order conditions, stability regions, convergence, and the modified equation (Eulerian idempotent). Exact arithmetic, machine-checked in Lean 4. Free, no install, no telemetry.">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
 <style>
-  :root{ --teal:#1B6F8C; --band:#DCE7EB; --amber:#E08A1E; --ink:#16323d; --bg:#f6f9fa; }
+  :root{
+    --teal:#13657d; --teal-d:#0e4b5d; --teal-l:#2a8aa6;
+    --amber:#e0851b; --ink:#152a32; --muted:#5d747d;
+    --bg:#eef3f5; --card:#ffffff; --line:#dde7eb; --code:#0c252d;
+    --radius:14px; --shadow:0 1px 2px rgba(15,60,73,.05),0 8px 24px rgba(15,60,73,.06);
+  }
   *{box-sizing:border-box}
-  body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;color:var(--ink);background:var(--bg);line-height:1.5}
-  header{background:linear-gradient(135deg,var(--teal),#14515f);color:#fff;padding:28px 20px}
-  .wrap{max-width:980px;margin:0 auto;padding:0 16px}
-  h1{margin:0 0 6px;font-size:1.7rem}
-  .tag{opacity:.95;font-size:1.02rem;margin:0 0 10px}
-  .pills span{display:inline-block;background:rgba(255,255,255,.16);border-radius:999px;padding:3px 11px;margin:3px 5px 0 0;font-size:.82rem}
-  .links{margin-top:12px;font-size:.9rem}
-  .links a{color:#cdeaf3;text-decoration:none;border-bottom:1px solid rgba(205,234,243,.4)}
-  .links a:hover{color:#fff}
-  #status{background:var(--amber);color:#3a2400;font-weight:600;text-align:center;padding:8px;font-size:.92rem}
-  #status.ready{background:#2f9e44;color:#fff}
-  .langbar{text-align:right;margin:10px 0 -6px}
-  .langbar button{background:none;border:1px solid var(--teal);color:var(--teal);border-radius:6px;padding:3px 9px;cursor:pointer;font-size:.82rem}
-  .langbar button.on{background:var(--teal);color:#fff}
-  .card{background:#fff;border:1px solid var(--band);border-radius:12px;padding:18px 18px 14px;margin:18px 0;box-shadow:0 1px 3px rgba(20,80,95,.06)}
-  .card h2{margin:0 0 4px;color:var(--teal);font-size:1.2rem}
-  .what{font-size:.93rem;color:#37545f;margin:.2rem 0 .7rem}
-  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
-  select,button.run{font-size:.95rem;padding:7px 12px;border-radius:8px;border:1px solid var(--teal)}
-  button.run{background:var(--teal);color:#fff;cursor:pointer;font-weight:600}
-  button.run:disabled{opacity:.5;cursor:not-allowed}
-  pre.out{background:#0e2a32;color:#d7f0f5;border-radius:8px;padding:12px;overflow:auto;font-size:.84rem;max-height:380px;white-space:pre;tab-size:2}
-  textarea{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem;border:1px solid var(--band);border-radius:8px;padding:9px;min-height:84px}
-  footer{color:#5a737c;font-size:.84rem;text-align:center;padding:26px 16px 40px}
-  code{background:var(--band);padding:1px 5px;border-radius:4px;font-size:.86em}
+  html{scroll-behavior:smooth}
+  body{margin:0;color:var(--ink);background:var(--bg);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.6;font-size:16px;-webkit-font-smoothing:antialiased}
+  a{color:var(--teal);text-decoration:none}
+  a:hover{text-decoration:underline}
+  code{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;background:#eaf1f4;
+    color:#0e4b5d;padding:.1em .4em;border-radius:5px;font-size:.88em}
+  .container{max-width:1060px;margin:0 auto;padding:0 22px}
+
+  /* ---- top bar ---- */
+  .topbar{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.86);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line)}
+  .topbar .container{display:flex;align-items:center;justify-content:space-between;height:56px}
+  .brand{font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:9px;color:var(--ink)}
+  .brand .logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--teal),var(--teal-l));
+    display:grid;place-items:center;color:#fff;font-size:16px}
+  .nav{display:flex;align-items:center;gap:16px;font-size:.92rem}
+  .nav a{color:var(--muted)}
+  .lang button{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:7px;
+    padding:3px 9px;cursor:pointer;font-size:.8rem;font-weight:600}
+  .lang button.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+
+  /* ---- hero ---- */
+  .hero{background:radial-gradient(1200px 400px at 20% -10%,rgba(42,138,166,.18),transparent),
+    linear-gradient(160deg,var(--teal-d),var(--teal));color:#fff;padding:54px 0 60px}
+  .hero h1{margin:0 0 12px;font-size:2.15rem;line-height:1.15;letter-spacing:-.02em;font-weight:800}
+  .hero p.sub{margin:0 0 20px;font-size:1.1rem;max-width:760px;color:#e7f3f6}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+  .pills span{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.18);
+    border-radius:999px;padding:5px 13px;font-size:.82rem;font-weight:500}
+  .hero .links{font-size:.94rem;color:#d4eaf0;display:flex;flex-wrap:wrap;gap:6px 16px}
+  .hero .links a{color:#eaf6f9;border-bottom:1px solid rgba(234,246,249,.35)}
+  .hero .links a:hover{border-color:#fff;text-decoration:none}
+
+  /* ---- status ---- */
+  #status{background:var(--amber);color:#3a2400;font-weight:600;text-align:center;
+    padding:9px;font-size:.9rem}
+  #status.ready{background:#1f9d57;color:#fff}
+
+  /* ---- cards ---- */
+  main{padding:34px 0 10px}
+  .lead{color:var(--muted);max-width:760px;margin:0 0 26px;font-size:1.02rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:22px 24px 20px;margin:0 0 22px;box-shadow:var(--shadow)}
+  .card-h{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+  .badge{flex:none;width:30px;height:30px;border-radius:9px;background:#e9f2f5;color:var(--teal);
+    font-weight:700;display:grid;place-items:center;font-size:.95rem}
+  .card h2{margin:0;font-size:1.18rem;letter-spacing:-.01em;font-weight:700}
+  .what{color:var(--muted);font-size:.95rem;margin:.1rem 0 1rem}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+  .btn{font:inherit;font-size:.92rem;font-weight:600;border-radius:9px;padding:8px 15px;cursor:pointer;
+    border:1px solid var(--teal);background:var(--teal);color:#fff;transition:.12s}
+  .btn:hover:not(:disabled){background:var(--teal-d)}
+  .btn.ghost{background:#fff;color:var(--teal)}
+  .btn.ghost:hover:not(:disabled){background:#eef6f8}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  select,input[type=text],textarea{font:inherit;font-size:.92rem;border:1px solid var(--line);
+    border-radius:9px;padding:8px 11px;background:#fff;color:var(--ink)}
+  textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86rem;width:100%;min-height:78px;resize:vertical}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:.78rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  pre.out{background:var(--code);color:#d6eef4;border-radius:10px;padding:14px 16px;overflow:auto;
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.84rem;max-height:400px;white-space:pre;
+    margin:6px 0 0;tab-size:2;line-height:1.45}
+  pre.out:empty{display:none}
+  img.plot{display:none;max-width:100%;margin-top:12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+
+  footer{border-top:1px solid var(--line);margin-top:30px;padding:28px 0 46px;color:var(--muted);font-size:.88rem}
+  footer .container{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
+  @media(max-width:560px){ .hero h1{font-size:1.7rem} .nav .hide{display:none} }
 </style>
 </head>
 <body>
-<header><div class="wrap">
-  <h1>🌳 Rooted-Tree Hopf Algebra Playground</h1>
-  <p class="tag" data-i18n="tag">Run the Connes–Kreimer / Butcher Hopf algebra in your browser — coproduct, antipode, Runge–Kutta order conditions, and the modified equation (backward error). Exact arithmetic.</p>
+
+<div class="topbar"><div class="container">
+  <div class="brand"><span class="logo">🌳</span> Rooted-Tree Hopf Algebra</div>
+  <div class="nav">
+    <a class="hide" href="https://github.com/karlesmarin/connes-kreimer-lean">GitHub</a>
+    <span class="lang"><button id="en" class="on">EN</button><button id="es">ES</button></span>
+  </div>
+</div></div>
+
+<header class="hero"><div class="container">
+  <h1 data-i18n="h1">The rooted-tree Hopf algebra, made interactive</h1>
+  <p class="sub" data-i18n="sub">Run the Connes–Kreimer / Butcher Hopf algebra in your browser — coproduct, antipode, Runge–Kutta order conditions, stability regions, convergence, and the modified equation (backward error). Exact arithmetic; the combinatorics are machine-checked in Lean 4.</p>
   <div class="pills">
-    <span data-i18n="p1">machine-checked in Lean 4</span>
+    <span data-i18n="p1">✓ machine-checked in Lean 4</span>
     <span data-i18n="p2">exact rational arithmetic</span>
-    <span data-i18n="p3">no install · runs in your browser</span>
-    <span data-i18n="p4">free · no signup · 0 telemetry</span>
+    <span data-i18n="p3">runs in your browser · no install</span>
+    <span data-i18n="p4">free · no signup · no telemetry</span>
   </div>
   <div class="links">
-    📄 <a href="https://doi.org/10.5281/zenodo.20762280" data-i18n="l1">Paper I — How a Tree Remembers Its Cuts</a> ·
-    <a href="https://doi.org/10.5281/zenodo.20774821" data-i18n="l2">Paper II — How a Tree Forgets Its Order</a> ·
-    📦 <a href="https://github.com/karlesmarin/connes-kreimer-lean">source &amp; Lean repo</a>
+    <span>📄 <a href="https://doi.org/10.5281/zenodo.20762280" data-i18n="l1">Paper I — How a Tree Remembers Its Cuts</a></span>
+    <span><a href="https://doi.org/10.5281/zenodo.20774821" data-i18n="l2">Paper II — How a Tree Forgets Its Order</a></span>
+    <span>📦 <a href="https://github.com/karlesmarin/connes-kreimer-lean">source &amp; Lean repository</a></span>
   </div>
 </div></header>
 
 <div id="status">⏳ <span data-i18n="loading">Loading Python (Pyodide) — first load ~10–20 s…</span></div>
 
-<div class="wrap">
-  <div class="langbar"><button id="en" class="on">EN</button><button id="es">ES</button></div>
+<main><div class="container">
+  <p class="lead" data-i18n="lead">Every button below computes in exact arithmetic and, where marked, re-verifies a theorem that was formally proved in Lean 4 / Mathlib. Bring your own Runge–Kutta method in §5.</p>
 
-  <div class="card">
-    <h2 data-i18n="c0h">① Verify the theorems — in your browser</h2>
-    <p class="what" data-i18n="c0w">The play button doesn't just compute — it re-checks the <em>formalized</em> results: the rooted-tree counts (OEIS A000081), the antipode axiom <code>m(S⊗id)Δ = ηε</code> for every tree up to order 6 (Paper I's Hopf-algebra theorem), and that <code>log_⋆</code> of explicit Euler is the classical modified field <code>f − (h/2)f'f + …</code> (Paper II's Eulerian idempotent).</p>
-    <div class="row"><button class="run" data-fn="web_selftest()" disabled data-i18n="run">Run</button></div>
+  <section class="card">
+    <div class="card-h"><span class="badge">1</span><h2 data-i18n="c0h">Verify the theorems — live</h2></div>
+    <p class="what" data-i18n="c0w">This doesn't just compute — it re-checks the <em>formalized</em> results: the rooted-tree counts (OEIS A000081), the antipode axiom <code>m(S⊗id)Δ = ηε</code> for every tree up to order 6 (Paper I), and that <code>log_⋆</code> of explicit Euler is the classical modified field <code>f − (h/2)f'f + …</code> (Paper II, the Eulerian idempotent).</p>
+    <div class="controls"><button class="btn act" data-fn="web_selftest()" disabled data-i18n="run">Run self-test</button></div>
     <pre class="out" id="o0"></pre>
-  </div>
+  </section>
 
-  <div class="card">
-    <h2 data-i18n="c1h">② Hopf algebra explorer — coproduct &amp; antipode</h2>
-    <p class="what" data-i18n="c1w">The admissible-cut <b>coproduct</b> <code>Δ(t)</code> takes a rooted tree apart into a pruned forest and a trunk (this is how renormalization enumerates sub-divergences, and how Runge–Kutta methods compose). The <b>antipode</b> <code>S(t)</code> is the inverse. These are exactly the operations verified in Paper I.</p>
-    <div class="row"><button class="run" data-fn="web_hopf()" disabled data-i18n="run">Run</button></div>
+  <section class="card">
+    <div class="card-h"><span class="badge">2</span><h2 data-i18n="c1h">Hopf algebra explorer — coproduct &amp; antipode</h2></div>
+    <p class="what" data-i18n="c1w">The admissible-cut <b>coproduct</b> <code>Δ(t)</code> splits a tree into a pruned forest and a trunk — how renormalization enumerates sub-divergences and how Runge–Kutta methods compose. The <b>antipode</b> <code>S(t)</code> is the inverse. These are exactly the operations verified in Paper I.</p>
+    <div class="controls"><button class="btn act" data-fn="web_hopf()" disabled data-i18n="run">Show Δ and S</button></div>
     <pre class="out" id="o1"></pre>
-  </div>
+  </section>
 
-  <div class="card">
-    <h2 data-i18n="c2h">③ Runge–Kutta order conditions</h2>
-    <p class="what" data-i18n="c2w">Pick a method. A Runge–Kutta scheme has order <i>p</i> iff <code>Φ(t)=1/γ(t)</code> for every rooted tree with ≤ <i>p</i> nodes. The tool shows each condition (✓/✗), the attained order, and the leading <b>error coefficients</b> (the order-(p+1) residuals — used to compare methods of the same order).</p>
-    <div class="row">
+  <section class="card">
+    <div class="card-h"><span class="badge">3</span><h2 data-i18n="c2h">Runge–Kutta order conditions &amp; stability</h2></div>
+    <p class="what" data-i18n="c2w">Pick a method. It has order <i>p</i> iff <code>Φ(t)=1/γ(t)</code> for every tree with ≤ <i>p</i> nodes; the tool shows each condition (✓/✗), the attained order, and the leading error coefficients. The plots show the <b>stability region</b> <code>|R(z)|≤1</code> and the empirical <b>convergence</b> (error vs step).</p>
+    <div class="controls">
       <select id="m2"></select>
-      <button class="run" data-fn="web_order(SEL:m2)" disabled data-i18n="run">Run</button>
+      <button class="btn act" data-fn="web_order(SEL:m2)" disabled data-i18n="cord">Order conditions</button>
+      <button class="btn ghost act" data-fn="web_preset_stability(SEL:m2)" data-img="g2" disabled data-i18n="stab">Stability region</button>
+      <button class="btn ghost act" data-fn="web_preset_convergence(SEL:m2)" data-img="g2" disabled data-i18n="conv">Convergence</button>
     </div>
     <pre class="out" id="o2"></pre>
-  </div>
+    <img class="plot" id="g2" alt="">
+  </section>
 
-  <div class="card">
-    <h2 data-i18n="c3h">④ Modified equation — backward error via log_⋆</h2>
-    <p class="what" data-i18n="c3w">Every method secretly solves a slightly different ODE exactly — the <b>modified equation</b>, the heart of backward-error analysis and geometric/symplectic integration (energy drift, long-time behaviour). Its vector field is <code>log_⋆</code> of the method's B-series — the convolution logarithm whose idempotent is the subject of Paper II. The coefficient <code>b(t)</code> of each tree is shown exactly.</p>
-    <div class="row">
+  <section class="card">
+    <div class="card-h"><span class="badge">4</span><h2 data-i18n="c3h">Modified equation — backward error via log_⋆</h2></div>
+    <p class="what" data-i18n="c3w">Every method secretly solves a slightly different ODE exactly — the <b>modified equation</b>, the heart of backward-error analysis and symplectic integration (energy drift, long-time behaviour). Its field is <code>log_⋆</code> of the method's B-series — the convolution logarithm whose idempotent is Paper II's subject. Each tree's coefficient <code>b(t)</code> is exact.</p>
+    <div class="controls">
       <select id="m3"></select>
-      <button class="run" data-fn="web_modified(SEL:m3)" disabled data-i18n="run">Run</button>
+      <button class="btn act" data-fn="web_modified(SEL:m3)" disabled data-i18n="run">Compute</button>
     </div>
     <pre class="out" id="o3"></pre>
-  </div>
+  </section>
 
-  <div class="card">
-    <h2 data-i18n="c4h">⑤ Advanced — run your own Python</h2>
-    <p class="what" data-i18n="c4w">The full <code>bseries</code> module is loaded. Try your own Butcher tableau, or any of <code>coproduct, antipode, check_order, modified_equation, gamma, sigma, render</code>. The result of the last expression is printed.</p>
+  <section class="card">
+    <div class="card-h"><span class="badge">5</span><h2 data-i18n="c5h">Bring your own method</h2></div>
+    <p class="what" data-i18n="c5w">Type a Butcher tableau: the matrix <b>A</b> (one row per line, space-separated; fractions like <code>1/2</code> allowed) and the weights <b>b</b>. Check its order and modified equation, and plot its stability region and convergence — on your own method.</p>
+    <div class="controls" style="align-items:flex-end">
+      <div class="field" style="flex:1;min-width:230px"><label>A</label>
+        <textarea id="cA">0 0 0 0
+1/2 0 0 0
+0 1/2 0 0
+0 0 1 0</textarea></div>
+      <div class="field"><label>b</label>
+        <input id="cb" type="text" value="1/6 1/3 1/3 1/6" style="font-family:ui-monospace,Menlo,Consolas,monospace;width:200px"></div>
+    </div>
+    <div class="controls">
+      <button class="btn act" data-fn="web_custom_order(At,bt)" data-custom="1" disabled data-i18n="cord">Order conditions</button>
+      <button class="btn act" data-fn="web_custom_modified(At,bt)" data-custom="1" disabled data-i18n="cmod">Modified equation</button>
+      <button class="btn ghost act" data-fn="web_custom_stability(At,bt)" data-custom="1" data-img="g5" disabled data-i18n="stab">Stability region</button>
+      <button class="btn ghost act" data-fn="web_custom_convergence(At,bt)" data-custom="1" data-img="g5" disabled data-i18n="conv">Convergence</button>
+    </div>
+    <pre class="out" id="o5"></pre>
+    <img class="plot" id="g5" alt="">
+  </section>
+
+  <section class="card">
+    <div class="card-h"><span class="badge">6</span><h2 data-i18n="c4h">Advanced — run your own Python</h2></div>
+    <p class="what" data-i18n="c4w">The full <code>bseries</code> module is loaded. Use any of <code>coproduct, antipode, check_order, modified_equation, stability_poly, gamma, render</code>. The value of the last expression is printed.</p>
     <textarea id="code">from fractions import Fraction as F
 # explicit midpoint:
 A=[[0,0],[F(1,2),0]]; b=[0,1]
 p,_=check_order(A,b); f"attained order = {p}"</textarea>
-    <div class="row" style="margin-top:8px"><button class="run" id="runcode" disabled data-i18n="run">Run</button></div>
+    <div class="controls" style="margin-top:10px"><button class="btn" id="runcode" disabled data-i18n="run">Run</button></div>
     <pre class="out" id="o4"></pre>
-  </div>
-</div>
+  </section>
+</div></main>
 
-<footer>
-  <span data-i18n="foot">Built on the rooted-tree Hopf algebra machine-checked in Lean 4 / Mathlib. Pure Python (Pyodide), Apache-2.0. No data leaves your browser.</span><br>
-  Carles Marín · <a href="mailto:karlesmarin@gmail.com">karlesmarin@gmail.com</a>
-</footer>
+<footer><div class="container">
+  <span data-i18n="foot">Built on the rooted-tree Hopf algebra machine-checked in Lean 4 / Mathlib. Pure Python via Pyodide; numpy + matplotlib for plots. Apache-2.0. No data leaves your browser.</span>
+  <span>Carles Marín · <a href="mailto:karlesmarin@gmail.com">karlesmarin@gmail.com</a></span>
+</div></footer>
 
 <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
 <script>
-const I18N = {
-  en:{}, // EN is the default markup
-  es:{
-    tag:"Ejecuta el álgebra de Hopf de Connes–Kreimer / Butcher en tu navegador — coproducto, antípoda, condiciones de orden de Runge–Kutta y la ecuación modificada (error hacia atrás). Aritmética exacta.",
-    p1:"verificado por máquina en Lean 4", p2:"aritmética racional exacta",
-    p3:"sin instalación · corre en tu navegador", p4:"gratis · sin registro · 0 telemetría",
-    l1:"Paper I — Cómo un árbol recuerda sus cortes", l2:"Paper II — Cómo un árbol olvida su orden",
-    loading:"Cargando Python (Pyodide) — la primera carga tarda ~10–20 s…", run:"Ejecutar",
-    c0h:"① Verifica los teoremas — en tu navegador",
-    c0w:"El botón no solo calcula: re-verifica los resultados <em>formalizados</em> — el conteo de árboles (OEIS A000081), el axioma de la antípoda <code>m(S⊗id)Δ = ηε</code> para todo árbol hasta orden 6 (teorema del Paper I), y que <code>log_⋆</code> de Euler explícito es el campo modificado clásico <code>f − (h/2)f'f + …</code> (idempotente euleriano del Paper II).",
-    c1h:"② Explorador del álgebra de Hopf — coproducto y antípoda",
-    c1w:"El <b>coproducto</b> de cortes admisibles <code>Δ(t)</code> descompone un árbol en un bosque podado y un tronco (así enumera la renormalización las subdivergencias, y así componen los métodos de Runge–Kutta). La <b>antípoda</b> <code>S(t)</code> es el inverso. Son exactamente las operaciones verificadas en el Paper I.",
-    c2h:"③ Condiciones de orden de Runge–Kutta",
-    c2w:"Elige un método. Un esquema de Runge–Kutta tiene orden <i>p</i> sii <code>Φ(t)=1/γ(t)</code> para todo árbol con ≤ <i>p</i> nodos. La herramienta muestra cada condición (✓/✗), el orden alcanzado y los <b>coeficientes de error</b> principales (los residuos de orden p+1 — para comparar métodos del mismo orden).",
-    c3h:"④ Ecuación modificada — error hacia atrás vía log_⋆",
-    c3w:"Todo método resuelve exactamente una EDO ligeramente distinta — la <b>ecuación modificada</b>, el corazón del análisis de error hacia atrás y de la integración geométrica/simpléctica (deriva de energía, largo plazo). Su campo es <code>log_⋆</code> de la B-serie del método — el logaritmo de convolución cuyo idempotente es el tema del Paper II. Se muestra el coeficiente exacto <code>b(t)</code> de cada árbol.",
-    c4h:"⑤ Avanzado — ejecuta tu propio Python",
-    c4w:"El módulo <code>bseries</code> completo está cargado. Prueba tu tableau de Butcher, o cualquiera de <code>coproduct, antipode, check_order, modified_equation, gamma, sigma, render</code>. Se imprime el resultado de la última expresión.",
-    foot:"Construido sobre el álgebra de Hopf de árboles enraizados verificada en Lean 4 / Mathlib. Python puro (Pyodide), Apache-2.0. Ningún dato sale de tu navegador."
-  }
-};
+const I18N = { en:{}, es:{
+  h1:"El álgebra de Hopf de árboles enraizados, interactiva",
+  sub:"Ejecuta el álgebra de Hopf de Connes–Kreimer / Butcher en tu navegador — coproducto, antípoda, condiciones de orden de Runge–Kutta, regiones de estabilidad, convergencia y la ecuación modificada (error hacia atrás). Aritmética exacta; la combinatoria está verificada por máquina en Lean 4.",
+  p1:"✓ verificado en Lean 4", p2:"aritmética racional exacta",
+  p3:"corre en tu navegador · sin instalación", p4:"gratis · sin registro · sin telemetría",
+  l1:"Paper I — Cómo un árbol recuerda sus cortes", l2:"Paper II — Cómo un árbol olvida su orden",
+  loading:"Cargando Python (Pyodide) — la primera carga tarda ~10–20 s…",
+  lead:"Cada botón calcula en aritmética exacta y, donde se indica, re-verifica un teorema demostrado formalmente en Lean 4 / Mathlib. Mete tu propio método de Runge–Kutta en el §5.",
+  run:"Ejecutar", cord:"Condiciones de orden", cmod:"Ecuación modificada",
+  stab:"Región de estabilidad", conv:"Convergencia",
+  c0h:"Verifica los teoremas — en vivo",
+  c0w:"Esto no solo calcula: re-verifica los resultados <em>formalizados</em> — el conteo de árboles (OEIS A000081), el axioma de la antípoda <code>m(S⊗id)Δ = ηε</code> para todo árbol hasta orden 6 (Paper I), y que <code>log_⋆</code> de Euler explícito es el campo modificado clásico <code>f − (h/2)f'f + …</code> (Paper II, el idempotente euleriano).",
+  c1h:"Explorador del álgebra de Hopf — coproducto y antípoda",
+  c1w:"El <b>coproducto</b> de cortes admisibles <code>Δ(t)</code> descompone un árbol en un bosque podado y un tronco — así enumera la renormalización las subdivergencias y así componen los métodos de Runge–Kutta. La <b>antípoda</b> <code>S(t)</code> es el inverso. Son exactamente las operaciones verificadas en el Paper I.",
+  c2h:"Condiciones de orden de Runge–Kutta y estabilidad",
+  c2w:"Elige un método. Tiene orden <i>p</i> sii <code>Φ(t)=1/γ(t)</code> para todo árbol con ≤ <i>p</i> nodos; se muestran las condiciones (✓/✗), el orden alcanzado y los coeficientes de error principales. Las gráficas muestran la <b>región de estabilidad</b> <code>|R(z)|≤1</code> y la <b>convergencia</b> empírica (error vs paso).",
+  c3h:"Ecuación modificada — error hacia atrás vía log_⋆",
+  c3w:"Todo método resuelve exactamente una EDO ligeramente distinta — la <b>ecuación modificada</b>, el corazón del error hacia atrás y de la integración simpléctica (deriva de energía, largo plazo). Su campo es <code>log_⋆</code> de la B-serie del método — el logaritmo de convolución cuyo idempotente es el tema del Paper II. El coeficiente <code>b(t)</code> de cada árbol es exacto.",
+  c5h:"Tu propio método",
+  c5w:"Escribe un tableau de Butcher: la matriz <b>A</b> (una fila por línea, separadas por espacios; fracciones como <code>1/2</code> permitidas) y los pesos <b>b</b>. Comprueba su orden y su ecuación modificada, y dibuja su región de estabilidad y su convergencia — sobre tu propio método.",
+  c4h:"Avanzado — ejecuta tu propio Python",
+  c4w:"El módulo <code>bseries</code> completo está cargado. Usa cualquiera de <code>coproduct, antipode, check_order, modified_equation, stability_poly, gamma, render</code>. Se imprime el valor de la última expresión.",
+  foot:"Construido sobre el álgebra de Hopf de árboles enraizados verificada en Lean 4 / Mathlib. Python puro vía Pyodide; numpy + matplotlib para las gráficas. Apache-2.0. Ningún dato sale de tu navegador."
+}};
 function setLang(l){
   document.querySelectorAll('[data-i18n]').forEach(el=>{
-    const k=el.getAttribute('data-i18n'); const t=I18N[l][k];
-    if(l==='en'){ if(el.dataset.en) el.innerHTML=el.dataset.en; }
-    else if(t!==undefined){ if(!el.dataset.en) el.dataset.en=el.innerHTML; el.innerHTML=t; }
+    const k=el.getAttribute('data-i18n');
+    if(!el.dataset.en) el.dataset.en=el.innerHTML;
+    el.innerHTML = (l==='es' && I18N.es[k]!==undefined) ? I18N.es[k] : el.dataset.en;
   });
-  document.getElementById('en').classList.toggle('on',l==='en');
-  document.getElementById('es').classList.toggle('on',l==='es');
+  en.classList.toggle('on',l==='en'); es.classList.toggle('on',l==='es');
   document.documentElement.lang=l;
 }
-document.getElementById('en').onclick=()=>setLang('en');
-document.getElementById('es').onclick=()=>setLang('es');
+en.onclick=()=>setLang('en'); es.onclick=()=>setLang('es');
 
 const SETUP = `
 import bseries, io, contextlib
@@ -162,50 +249,104 @@ def web_hopf():
         out.append("Δ("+bseries.render(t)+") = "+terms)
         out.append("   S("+bseries.render(t)+") = "+bseries.el_str(bseries.antipode(t)))
     return "\\n".join(out)
+from fractions import Fraction as _Fr
+def parse_tableau(At,bt):
+    A=[[_Fr(x) for x in line.split()] for line in At.strip().splitlines() if line.strip()]
+    b=[_Fr(x) for x in bt.split()]
+    return A,b
+def web_custom_order(At,bt):
+    A,b=parse_tableau(At,bt); return _cap(bseries.report_order,"your method",A,b,6)
+def web_custom_modified(At,bt):
+    A,b=parse_tableau(At,bt); return _cap(bseries.report_modified,"your method",A,b,4)
+def _png(fig):
+    import io,base64
+    import matplotlib.pyplot as plt
+    buf=io.BytesIO(); fig.savefig(buf,format="png",dpi=110,bbox_inches="tight"); plt.close(fig)
+    return base64.b64encode(buf.getvalue()).decode()
+def plot_stability(A,b):
+    import numpy as np, matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    coeffs=[float(c) for c in bseries.stability_poly(A,b)]
+    re=np.linspace(-5,2,360); im=np.linspace(-4,4,360); X,Y=np.meshgrid(re,im); Z=X+1j*Y
+    R=np.zeros_like(Z)
+    for k,c in enumerate(coeffs): R=R+c*Z**k
+    fig,ax=plt.subplots(figsize=(5,4))
+    ax.contourf(X,Y,(np.abs(R)<=1).astype(float),levels=[0.5,1.5],colors=["#13657d"],alpha=0.55)
+    ax.contour(X,Y,np.abs(R),levels=[1.0],colors=["#e0851b"],linewidths=1.5)
+    ax.axhline(0,color="gray",lw=0.6); ax.axvline(0,color="gray",lw=0.6)
+    ax.set_title("Stability region  |R(z)| <= 1"); ax.set_xlabel("Re(z)"); ax.set_ylabel("Im(z)")
+    return _png(fig)
+def plot_convergence(A,b):
+    import numpy as np, matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    data=[(h,e) for (h,e) in bseries.convergence_data(A,b) if e>0]
+    hs=[h for h,_ in data]; es=[e for _,e in data]
+    p=bseries.empirical_order(A,b)
+    fig,ax=plt.subplots(figsize=(5,4))
+    ax.loglog(hs,es,"o-",color="#13657d",label="error (slope ~ "+str(round(p,2))+")")
+    ax.set_xlabel("step h"); ax.set_ylabel("error at t=1")
+    ax.set_title("Convergence on  y' = y"); ax.grid(True,which="both",alpha=0.3); ax.legend()
+    return _png(fig)
+def web_preset_stability(m): A,b,_=bseries.methods()[m]; return plot_stability(A,b)
+def web_preset_convergence(m): A,b,_=bseries.methods()[m]; return plot_convergence(A,b)
+def web_custom_stability(At,bt): A,b=parse_tableau(At,bt); return plot_stability(A,b)
+def web_custom_convergence(At,bt): A,b=parse_tableau(At,bt); return plot_convergence(A,b)
 list(bseries.methods().keys())
 `;
 
-let pyodide=null;
+let pyodide=null, mplLoaded=false;
+const statusEl=document.getElementById('status');
 async function boot(){
   try{
     pyodide = await loadPyodide();
     const src = await (await fetch('bseries.py')).text();
     pyodide.FS.writeFile('bseries.py', src);
     await pyodide.runPythonAsync('import sys,os; sys.path.insert(0, os.getcwd())');
-    const methodNames = (await pyodide.runPythonAsync(SETUP)).toJs();
-    // populate method selects
-    ['m2','m3'].forEach(id=>{
-      const s=document.getElementById(id);
-      methodNames.forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;s.appendChild(o);});
-      s.value = 'rk4';
-    });
+    const names = (await pyodide.runPythonAsync(SETUP)).toJs();
+    ['m2','m3'].forEach(id=>{ const s=document.getElementById(id);
+      names.forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;s.appendChild(o);}); });
+    document.getElementById('m2').value='rk4';
     document.getElementById('m3').value='euler';
-    const st=document.getElementById('status');
-    st.className='ready'; st.innerHTML='✅ <span>Ready — Python running in your browser.</span>';
-    document.querySelectorAll('button.run').forEach(b=>b.disabled=false);
-  }catch(e){
-    document.getElementById('status').innerHTML='⚠️ '+e;
-  }
+    statusEl.className='ready'; statusEl.innerHTML='✅ <span>Ready — Python is running in your browser.</span>';
+    document.querySelectorAll('button.act, #runcode').forEach(b=>b.disabled=false);
+  }catch(e){ statusEl.innerHTML='⚠️ '+e; }
+}
+async function ensureMpl(){
+  if(mplLoaded) return;
+  const prev=statusEl.innerHTML, prevC=statusEl.className;
+  statusEl.className=''; statusEl.innerHTML='⏳ <span>loading plotting libraries (numpy, matplotlib)…</span>';
+  await pyodide.loadPackage(['numpy','matplotlib']); mplLoaded=true;
+  statusEl.className=prevC; statusEl.innerHTML=prev;
 }
 async function run(btn){
-  const out = document.getElementById(btn.closest('.card').querySelector('pre.out').id);
-  out.textContent='…';
-  try{
-    let expr = btn.dataset.fn;
-    const m = expr && expr.match(/SEL:(\w+)/);
-    if(m){ const v=document.getElementById(m[1]).value; expr = expr.replace(/SEL:\w+/, `'${v}'`); }
-    const res = await pyodide.runPythonAsync(expr);
-    out.textContent = (res===undefined||res===null) ? '(no output)' : res.toString();
-  }catch(e){ out.textContent = 'Error: '+e; }
+  if(btn.dataset.custom){
+    pyodide.globals.set('At', document.getElementById('cA').value);
+    pyodide.globals.set('bt', document.getElementById('cb').value);
+  }
+  let expr=btn.dataset.fn;
+  const m=expr.match(/SEL:(\w+)/);
+  if(m) expr=expr.replace(/SEL:\w+/, "'"+document.getElementById(m[1]).value+"'");
+  if(btn.dataset.img){
+    const img=document.getElementById(btn.dataset.img);
+    img.style.display='block'; img.alt='rendering…'; img.removeAttribute('src');
+    try{ await ensureMpl(); const r=await pyodide.runPythonAsync(expr);
+      img.src='data:image/png;base64,'+r.toString(); img.alt='plot'; }
+    catch(e){ img.alt='Error: '+e; }
+  }else{
+    const pre=btn.closest('.card').querySelector('pre.out'); pre.textContent='…';
+    try{ const r=await pyodide.runPythonAsync(expr);
+      pre.textContent=(r===undefined||r===null)?'(no output)':r.toString(); }
+    catch(e){ pre.textContent='Error: '+e; }
+  }
 }
-document.querySelectorAll('button.run[data-fn]').forEach(b=>b.onclick=()=>run(b));
+document.querySelectorAll('button[data-fn]').forEach(b=>b.onclick=()=>run(b));
 document.getElementById('runcode').onclick=async()=>{
-  const out=document.getElementById('o4'); out.textContent='…';
-  try{
-    const code=document.getElementById('code').value;
-    const res= await pyodide.runPythonAsync('from bseries import *\n'+code);
-    out.textContent=(res===undefined||res===null)?'(ran; last expression had no value)':res.toString();
-  }catch(e){ out.textContent='Error: '+e; }
+  const pre=document.getElementById('o4'); pre.textContent='…';
+  try{ const r=await pyodide.runPythonAsync('from bseries import *\n'+document.getElementById('code').value);
+    pre.textContent=(r===undefined||r===null)?'(ran; last expression had no value)':r.toString(); }
+  catch(e){ pre.textContent='Error: '+e; }
 };
 boot();
 </script>

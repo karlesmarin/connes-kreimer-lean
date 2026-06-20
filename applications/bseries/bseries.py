@@ -324,6 +324,56 @@ def error_coefficients(A, b, p):
     return out
 
 
+def is_explicit(A) -> bool:
+    s = len(A)
+    return all(A[i][j] == 0 for i in range(s) for j in range(i, s))
+
+
+def stability_poly(A, b):
+    """Exact coefficients [r0, r1, ...] of the stability function R(z) = sum_k r_k z^k for an
+    EXPLICIT method (A strictly lower-triangular): R(z) = 1 + sum_{k>=1} (b . A^{k-1} 1) z^k.
+    For an order-p method R agrees with exp(z) through z^p (e.g. RK4 -> [1,1,1/2,1/6,1/24])."""
+    if not is_explicit(A):
+        raise ValueError("stability_poly: implicit methods (R rational) not supported here")
+    s = len(A)
+    ones = [Fraction(1)] * s
+    coeffs = [Fraction(1)]            # r0 = R(0) = 1
+    vec = ones[:]                     # A^0 . 1
+    for _k in range(1, s + 1):
+        coeffs.append(sum(b[i] * vec[i] for i in range(s)))
+        vec = [sum(A[i][j] * vec[j] for j in range(s)) for i in range(s)]
+    while len(coeffs) > 1 and coeffs[-1] == 0:
+        coeffs.pop()
+    return coeffs
+
+
+def convergence_data(A, b, Ns=(1, 2, 4, 8, 16, 32, 64, 128, 256)):
+    """Empirical convergence on the scalar test problem y'=y, y(0)=1, t in [0,1] (exact value e).
+    For a linear problem one step multiplies by R(h), so y_N = R(h)^N.  Returns [(h, error), ...]."""
+    coeffs = [float(c) for c in stability_poly(A, b)]
+
+    def R(h):
+        return sum(c * h ** k for k, c in enumerate(coeffs))
+    out = []
+    for N in Ns:
+        h = 1.0 / N
+        out.append((h, abs(R(h) ** N - math.e)))
+    return out
+
+
+def empirical_order(A, b) -> float:
+    """Least-squares slope of log(error) vs log(h) over the finest steps -> the observed order."""
+    data = [(h, e) for (h, e) in convergence_data(A, b) if e > 0]
+    data = data[-5:]
+    xs = [math.log(h) for h, _ in data]
+    ys = [math.log(e) for _, e in data]
+    n = len(xs)
+    mx, my = sum(xs) / n, sum(ys) / n
+    num = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    den = sum((x - mx) ** 2 for x in xs)
+    return num / den if den else 0.0
+
+
 # ---------------------------------------------------------------------------
 # Functionals on the Hopf algebra, convolution, and the modified equation (log_*).
 # A functional is a dict {forest: Fraction}; the method character `a` is multiplicative.
@@ -517,8 +567,16 @@ def selftest():
         if 2 <= order(t) <= 4:
             assert modrk[t] == 0, (render(t), modrk[t])
 
+    # stability function (exact) and empirical convergence order
+    assert stability_poly(*methods()["rk4"][:2]) == [Fraction(1), Fraction(1),
+        Fraction(1, 2), Fraction(1, 6), Fraction(1, 24)]
+    for nm, exp in [("euler", 1), ("midpoint", 2), ("heun", 2), ("rk4", 4)]:
+        A, b, _ = methods()[nm]
+        assert abs(empirical_order(A, b) - exp) < 0.1, (nm, empirical_order(A, b))
+
     print("selftest OK")
     print("  - rooted-tree counts = A000081:", {n: counts[n - 1] for n in range(1, 9)})
+    print("  - stability function R = exp truncation; empirical convergence order matches (e.g. RK4 ~ 4)")
     print("  - coproduct values match the formalized Delta")
     print("  - antipode axiom  m(S(x)id)Delta = eta.eps  holds for all trees up to order 6  (paper I)")
     print("  - classic RK methods attain their known order")
