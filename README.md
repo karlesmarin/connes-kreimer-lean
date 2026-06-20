@@ -75,6 +75,16 @@ inclusion in Mathlib — and is also tracked standalone in [`PowerSeriesLogMul.l
 ([`eulerian-idempotent-lean.pdf`](eulerian-idempotent-lean.pdf)) and Spanish
 ([`eulerian-idempotent-lean-es.pdf`](eulerian-idempotent-lean-es.pdf)). DOI `10.5281/zenodo.20774821`.
 
+## Applications — run the theory
+
+[`applications/bseries/`](applications/bseries/) is a dependency-free Python toolkit (exact
+arithmetic) that turns the formalized algebra into something you can run: the admissible-cut coproduct
+`Δ(t)` and the antipode `S(t)`, Runge–Kutta **order conditions** and leading error coefficients, and
+the **modified equation** (backward-error analysis) via `log_⋆` — the Eulerian idempotent of Part II.
+Its `--selftest` re-verifies the formalized theorems numerically (the antipode axiom
+`m(S⊗id)Δ=ηε` for all trees up to order 6; `log_⋆(Euler) = f − (h/2)f'f + …`). See the
+[applications README](applications/bseries/README.md).
+
 ## What this is, and what it is not
 
 The mathematics is **classical throughout** — Connes–Kreimer (1998), Butcher, Foissy, Grossman–Larson,
