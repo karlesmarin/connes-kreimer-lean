@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rooted-Tree Hopf Algebra Playground — B-series, in your browser</title>
+<meta name="description" content="Run the Connes–Kreimer / Butcher Hopf algebra of rooted trees in your browser: coproduct, antipode, Runge–Kutta order conditions, and the modified equation (Eulerian idempotent). Exact arithmetic, machine-checked in Lean. Free, no install, 0 telemetry.">
+<style>
+  :root{ --teal:#1B6F8C; --band:#DCE7EB; --amber:#E08A1E; --ink:#16323d; --bg:#f6f9fa; }
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;color:var(--ink);background:var(--bg);line-height:1.5}
+  header{background:linear-gradient(135deg,var(--teal),#14515f);color:#fff;padding:28px 20px}
+  .wrap{max-width:980px;margin:0 auto;padding:0 16px}
+  h1{margin:0 0 6px;font-size:1.7rem}
+  .tag{opacity:.95;font-size:1.02rem;margin:0 0 10px}
+  .pills span{display:inline-block;background:rgba(255,255,255,.16);border-radius:999px;padding:3px 11px;margin:3px 5px 0 0;font-size:.82rem}
+  .links{margin-top:12px;font-size:.9rem}
+  .links a{color:#cdeaf3;text-decoration:none;border-bottom:1px solid rgba(205,234,243,.4)}
+  .links a:hover{color:#fff}
+  #status{background:var(--amber);color:#3a2400;font-weight:600;text-align:center;padding:8px;font-size:.92rem}
+  #status.ready{background:#2f9e44;color:#fff}
+  .langbar{text-align:right;margin:10px 0 -6px}
+  .langbar button{background:none;border:1px solid var(--teal);color:var(--teal);border-radius:6px;padding:3px 9px;cursor:pointer;font-size:.82rem}
+  .langbar button.on{background:var(--teal);color:#fff}
+  .card{background:#fff;border:1px solid var(--band);border-radius:12px;padding:18px 18px 14px;margin:18px 0;box-shadow:0 1px 3px rgba(20,80,95,.06)}
+  .card h2{margin:0 0 4px;color:var(--teal);font-size:1.2rem}
+  .what{font-size:.93rem;color:#37545f;margin:.2rem 0 .7rem}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+  select,button.run{font-size:.95rem;padding:7px 12px;border-radius:8px;border:1px solid var(--teal)}
+  button.run{background:var(--teal);color:#fff;cursor:pointer;font-weight:600}
+  button.run:disabled{opacity:.5;cursor:not-allowed}
+  pre.out{background:#0e2a32;color:#d7f0f5;border-radius:8px;padding:12px;overflow:auto;font-size:.84rem;max-height:380px;white-space:pre;tab-size:2}
+  textarea{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem;border:1px solid var(--band);border-radius:8px;padding:9px;min-height:84px}
+  footer{color:#5a737c;font-size:.84rem;text-align:center;padding:26px 16px 40px}
+  code{background:var(--band);padding:1px 5px;border-radius:4px;font-size:.86em}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>🌳 Rooted-Tree Hopf Algebra Playground</h1>
+  <p class="tag" data-i18n="tag">Run the Connes–Kreimer / Butcher Hopf algebra in your browser — coproduct, antipode, Runge–Kutta order conditions, and the modified equation (backward error). Exact arithmetic.</p>
+  <div class="pills">
+    <span data-i18n="p1">machine-checked in Lean 4</span>
+    <span data-i18n="p2">exact rational arithmetic</span>
+    <span data-i18n="p3">no install · runs in your browser</span>
+    <span data-i18n="p4">free · no signup · 0 telemetry</span>
+  </div>
+  <div class="links">
+    📄 <a href="https://doi.org/10.5281/zenodo.20762280" data-i18n="l1">Paper I — How a Tree Remembers Its Cuts</a> ·
+    <a href="https://doi.org/10.5281/zenodo.20774821" data-i18n="l2">Paper II — How a Tree Forgets Its Order</a> ·
+    📦 <a href="https://github.com/karlesmarin/connes-kreimer-lean">source &amp; Lean repo</a>
+  </div>
+</div></header>
+
+<div id="status">⏳ <span data-i18n="loading">Loading Python (Pyodide) — first load ~10–20 s…</span></div>
+
+<div class="wrap">
+  <div class="langbar"><button id="en" class="on">EN</button><button id="es">ES</button></div>
+
+  <div class="card">
+    <h2 data-i18n="c0h">① Verify the theorems — in your browser</h2>
+    <p class="what" data-i18n="c0w">The play button doesn't just compute — it re-checks the <em>formalized</em> results: the rooted-tree counts (OEIS A000081), the antipode axiom <code>m(S⊗id)Δ = ηε</code> for every tree up to order 6 (Paper I's Hopf-algebra theorem), and that <code>log_⋆</code> of explicit Euler is the classical modified field <code>f − (h/2)f'f + …</code> (Paper II's Eulerian idempotent).</p>
+    <div class="row"><button class="run" data-fn="web_selftest()" disabled data-i18n="run">Run</button></div>
+    <pre class="out" id="o0"></pre>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="c1h">② Hopf algebra explorer — coproduct &amp; antipode</h2>
+    <p class="what" data-i18n="c1w">The admissible-cut <b>coproduct</b> <code>Δ(t)</code> takes a rooted tree apart into a pruned forest and a trunk (this is how renormalization enumerates sub-divergences, and how Runge–Kutta methods compose). The <b>antipode</b> <code>S(t)</code> is the inverse. These are exactly the operations verified in Paper I.</p>
+    <div class="row"><button class="run" data-fn="web_hopf()" disabled data-i18n="run">Run</button></div>
+    <pre class="out" id="o1"></pre>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="c2h">③ Runge–Kutta order conditions</h2>
+    <p class="what" data-i18n="c2w">Pick a method. A Runge–Kutta scheme has order <i>p</i> iff <code>Φ(t)=1/γ(t)</code> for every rooted tree with ≤ <i>p</i> nodes. The tool shows each condition (✓/✗), the attained order, and the leading <b>error coefficients</b> (the order-(p+1) residuals — used to compare methods of the same order).</p>
+    <div class="row">
+      <select id="m2"></select>
+      <button class="run" data-fn="web_order(SEL:m2)" disabled data-i18n="run">Run</button>
+    </div>
+    <pre class="out" id="o2"></pre>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="c3h">④ Modified equation — backward error via log_⋆</h2>
+    <p class="what" data-i18n="c3w">Every method secretly solves a slightly different ODE exactly — the <b>modified equation</b>, the heart of backward-error analysis and geometric/symplectic integration (energy drift, long-time behaviour). Its vector field is <code>log_⋆</code> of the method's B-series — the convolution logarithm whose idempotent is the subject of Paper II. The coefficient <code>b(t)</code> of each tree is shown exactly.</p>
+    <div class="row">
+      <select id="m3"></select>
+      <button class="run" data-fn="web_modified(SEL:m3)" disabled data-i18n="run">Run</button>
+    </div>
+    <pre class="out" id="o3"></pre>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="c4h">⑤ Advanced — run your own Python</h2>
+    <p class="what" data-i18n="c4w">The full <code>bseries</code> module is loaded. Try your own Butcher tableau, or any of <code>coproduct, antipode, check_order, modified_equation, gamma, sigma, render</code>. The result of the last expression is printed.</p>
+    <textarea id="code">from fractions import Fraction as F
+# explicit midpoint:
+A=[[0,0],[F(1,2),0]]; b=[0,1]
+p,_=check_order(A,b); f"attained order = {p}"</textarea>
+    <div class="row" style="margin-top:8px"><button class="run" id="runcode" disabled data-i18n="run">Run</button></div>
+    <pre class="out" id="o4"></pre>
+  </div>
+</div>
+
+<footer>
+  <span data-i18n="foot">Built on the rooted-tree Hopf algebra machine-checked in Lean 4 / Mathlib. Pure Python (Pyodide), Apache-2.0. No data leaves your browser.</span><br>
+  Carles Marín · <a href="mailto:karlesmarin@gmail.com">karlesmarin@gmail.com</a>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+const I18N = {
+  en:{}, // EN is the default markup
+  es:{
+    tag:"Ejecuta el álgebra de Hopf de Connes–Kreimer / Butcher en tu navegador — coproducto, antípoda, condiciones de orden de Runge–Kutta y la ecuación modificada (error hacia atrás). Aritmética exacta.",
+    p1:"verificado por máquina en Lean 4", p2:"aritmética racional exacta",
+    p3:"sin instalación · corre en tu navegador", p4:"gratis · sin registro · 0 telemetría",
+    l1:"Paper I — Cómo un árbol recuerda sus cortes", l2:"Paper II — Cómo un árbol olvida su orden",
+    loading:"Cargando Python (Pyodide) — la primera carga tarda ~10–20 s…", run:"Ejecutar",
+    c0h:"① Verifica los teoremas — en tu navegador",
+    c0w:"El botón no solo calcula: re-verifica los resultados <em>formalizados</em> — el conteo de árboles (OEIS A000081), el axioma de la antípoda <code>m(S⊗id)Δ = ηε</code> para todo árbol hasta orden 6 (teorema del Paper I), y que <code>log_⋆</code> de Euler explícito es el campo modificado clásico <code>f − (h/2)f'f + …</code> (idempotente euleriano del Paper II).",
+    c1h:"② Explorador del álgebra de Hopf — coproducto y antípoda",
+    c1w:"El <b>coproducto</b> de cortes admisibles <code>Δ(t)</code> descompone un árbol en un bosque podado y un tronco (así enumera la renormalización las subdivergencias, y así componen los métodos de Runge–Kutta). La <b>antípoda</b> <code>S(t)</code> es el inverso. Son exactamente las operaciones verificadas en el Paper I.",
+    c2h:"③ Condiciones de orden de Runge–Kutta",
+    c2w:"Elige un método. Un esquema de Runge–Kutta tiene orden <i>p</i> sii <code>Φ(t)=1/γ(t)</code> para todo árbol con ≤ <i>p</i> nodos. La herramienta muestra cada condición (✓/✗), el orden alcanzado y los <b>coeficientes de error</b> principales (los residuos de orden p+1 — para comparar métodos del mismo orden).",
+    c3h:"④ Ecuación modificada — error hacia atrás vía log_⋆",
+    c3w:"Todo método resuelve exactamente una EDO ligeramente distinta — la <b>ecuación modificada</b>, el corazón del análisis de error hacia atrás y de la integración geométrica/simpléctica (deriva de energía, largo plazo). Su campo es <code>log_⋆</code> de la B-serie del método — el logaritmo de convolución cuyo idempotente es el tema del Paper II. Se muestra el coeficiente exacto <code>b(t)</code> de cada árbol.",
+    c4h:"⑤ Avanzado — ejecuta tu propio Python",
+    c4w:"El módulo <code>bseries</code> completo está cargado. Prueba tu tableau de Butcher, o cualquiera de <code>coproduct, antipode, check_order, modified_equation, gamma, sigma, render</code>. Se imprime el resultado de la última expresión.",
+    foot:"Construido sobre el álgebra de Hopf de árboles enraizados verificada en Lean 4 / Mathlib. Python puro (Pyodide), Apache-2.0. Ningún dato sale de tu navegador."
+  }
+};
+function setLang(l){
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const k=el.getAttribute('data-i18n'); const t=I18N[l][k];
+    if(l==='en'){ if(el.dataset.en) el.innerHTML=el.dataset.en; }
+    else if(t!==undefined){ if(!el.dataset.en) el.dataset.en=el.innerHTML; el.innerHTML=t; }
+  });
+  document.getElementById('en').classList.toggle('on',l==='en');
+  document.getElementById('es').classList.toggle('on',l==='es');
+  document.documentElement.lang=l;
+}
+document.getElementById('en').onclick=()=>setLang('en');
+document.getElementById('es').onclick=()=>setLang('es');
+
+const SETUP = `
+import bseries, io, contextlib
+def _cap(fn,*a,**k):
+    buf=io.StringIO()
+    with contextlib.redirect_stdout(buf): fn(*a,**k)
+    return buf.getvalue()
+def web_selftest(): return _cap(bseries.selftest)
+def web_order(m):
+    A,b,_=bseries.methods()[m]; return _cap(bseries.report_order,m,A,b,6)
+def web_modified(m):
+    A,b,_=bseries.methods()[m]; return _cap(bseries.report_modified,m,A,b,4)
+def web_hopf():
+    out=[]
+    for t in bseries.all_trees(4):
+        terms=" + ".join(bseries.render_forest(L)+chr(8855)+bseries.render_forest(R) for (L,R) in bseries.coproduct(t))
+        out.append("Δ("+bseries.render(t)+") = "+terms)
+        out.append("   S("+bseries.render(t)+") = "+bseries.el_str(bseries.antipode(t)))
+    return "\\n".join(out)
+list(bseries.methods().keys())
+`;
+
+let pyodide=null;
+async function boot(){
+  try{
+    pyodide = await loadPyodide();
+    const src = await (await fetch('bseries.py')).text();
+    pyodide.FS.writeFile('bseries.py', src);
+    await pyodide.runPythonAsync('import sys,os; sys.path.insert(0, os.getcwd())');
+    const methodNames = (await pyodide.runPythonAsync(SETUP)).toJs();
+    // populate method selects
+    ['m2','m3'].forEach(id=>{
+      const s=document.getElementById(id);
+      methodNames.forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;s.appendChild(o);});
+      s.value = 'rk4';
+    });
+    document.getElementById('m3').value='euler';
+    const st=document.getElementById('status');
+    st.className='ready'; st.innerHTML='✅ <span>Ready — Python running in your browser.</span>';
+    document.querySelectorAll('button.run').forEach(b=>b.disabled=false);
+  }catch(e){
+    document.getElementById('status').innerHTML='⚠️ '+e;
+  }
+}
+async function run(btn){
+  const out = document.getElementById(btn.closest('.card').querySelector('pre.out').id);
+  out.textContent='…';
+  try{
+    let expr = btn.dataset.fn;
+    const m = expr && expr.match(/SEL:(\w+)/);
+    if(m){ const v=document.getElementById(m[1]).value; expr = expr.replace(/SEL:\w+/, `'${v}'`); }
+    const res = await pyodide.runPythonAsync(expr);
+    out.textContent = (res===undefined||res===null) ? '(no output)' : res.toString();
+  }catch(e){ out.textContent = 'Error: '+e; }
+}
+document.querySelectorAll('button.run[data-fn]').forEach(b=>b.onclick=()=>run(b));
+document.getElementById('runcode').onclick=async()=>{
+  const out=document.getElementById('o4'); out.textContent='…';
+  try{
+    const code=document.getElementById('code').value;
+    const res= await pyodide.runPythonAsync('from bseries import *\n'+code);
+    out.textContent=(res===undefined||res===null)?'(ran; last expression had no value)':res.toString();
+  }catch(e){ out.textContent='Error: '+e; }
+};
+boot();
+</script>
+</body>
+</html>

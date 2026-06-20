@@ -77,6 +77,11 @@ inclusion in Mathlib — and is also tracked standalone in [`PowerSeriesLogMul.l
 
 ## Applications — run the theory
 
+**▶ Live playground (no install, runs in your browser): https://karlesmarin.github.io/connes-kreimer-lean/**
+— explore the coproduct and antipode, check Runge–Kutta order conditions, compute the modified equation,
+and re-verify the formalized theorems, all in your browser (Pyodide, 0 telemetry). Source in
+[`docs/`](docs/).
+
 [`applications/bseries/`](applications/bseries/) is a dependency-free Python toolkit (exact
 arithmetic) that turns the formalized algebra into something you can run: the admissible-cut coproduct
 `Δ(t)` and the antipode `S(t)`, Runge–Kutta **order conditions** and leading error coefficients, and
